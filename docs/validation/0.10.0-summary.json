@@ -1,0 +1,86 @@
+{
+  "version": "0.10.0",
+  "phase": "verified",
+  "official_scan": {
+    "methods": 807,
+    "declared": "none",
+    "detected": "none",
+    "fingerprint": "3a852489a1a696a70dabc0a93212ccbf7ea4cb4ef5d6c1b007df26f981d27d94"
+  },
+  "speed_restored_keys": [
+    "Enabled",
+    "SpeedMultiplier",
+    "QueueDelayMultiplier",
+    "ClientAnimEnabled",
+    "ClientArriveSpeed",
+    "ClientLeaveSpeed",
+    "GlobalSpeedEnabled",
+    "GlobalSpeedMultiplier",
+    "InstantText"
+  ],
+  "speed_final": {
+    "mod_id": "nicokobo.speed-up",
+    "available": true,
+    "actual_time_scale": 1.0,
+    "in_game": true,
+    "restore_available": false,
+    "Enabled": true,
+    "SpeedMultiplier": 4.0,
+    "QueueDelayMultiplier": 1.0,
+    "ClientAnimEnabled": true,
+    "ClientArriveSpeed": 3.0,
+    "ClientLeaveSpeed": 3.0,
+    "GlobalSpeedEnabled": false,
+    "GlobalSpeedMultiplier": 1.0,
+    "InstantText": false
+  },
+  "speed_clock_observation": {
+    "wall_seconds": 3.00268555,
+    "scaled_seconds": 3.43017578,
+    "measured_multiplier": 1.14236927,
+    "time_scale": 1.0,
+    "scope": "Unity_scaled_clock_not_all_game_subsystems"
+  },
+  "reload": {
+    "inventory_items": 79,
+    "container_layout_and_pose": true,
+    "hopper_settings_and_links": true,
+    "cash": 19842,
+    "day": 4
+  },
+  "reload_containers": 50,
+  "reload_machine_energy_kj": {
+    "furnace": 84,
+    "vending_machine": 98,
+    "vending_fountain": 98
+  },
+  "root_loose_items": [],
+  "receipt_scope": "from_first_official_scan_containing_final_dll_hash",
+  "first_final_scan_ms": 1794135763644,
+  "final_unique_receipts": 2322,
+  "statuses": {
+    "returned": 2,
+    "completed": 2170,
+    "invoked": 114,
+    "rejected": 34,
+    "accepted": 2
+  },
+  "rejected_errors": {
+    "no_native_slot_for_full_requested_quantity": 5,
+    "item_not_currently_exposed": 2,
+    "order_1_to_15_keep_0_to_20": 1,
+    "stale_state": 6,
+    "player_stopped_press_F10_to_resume": 10,
+    "disable_native_dev_mode_for_player_operations": 10
+  },
+  "package_sha256": "B58B99DA823FEF1A900FE8AA431939CDE4175337EE0DD13971CF853C86D5B05A",
+  "scope_report": "docs/S4B-VALIDATION-20261108.zh-CN.md",
+  "files": {
+    "APIbridge.dll": "C477D8C14779B81BE96B0389935726AAB62989107EBE39448AE67D741EEBFBD5",
+    "manifest.xml": "15DEC5605BFDBA68B5FDF33419BA488F15AA2F0357E0D91D283CEFFB2B4ACC31"
+  },
+  "game_assembly_sha256": "D9ABC029F6B390619C31175DF5735901AEC6DC071C35C50CE5B3FDF92E3EDE46",
+  "original_saves_unchanged": true,
+  "game_process_count_at_delivery": 0,
+  "raw_evidence": "Retained on development machine under .local/s4b-20261108; not included in this repository."
+}

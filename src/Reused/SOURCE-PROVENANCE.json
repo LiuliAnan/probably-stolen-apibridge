@@ -1,0 +1,44 @@
+[
+  {
+    "file": "PlayerSurface.cs",
+    "source": "DeepSpaceAutonomy/mod/PlayerSurface.cs",
+    "source_sha256": "b971b91736a55610e1cbbf36a710ff718b10c5e202f9d1848021f4f793d2d6c0",
+    "change": "Reused in APIbridge with namespace and subsequent project adaptations; source_sha256 identifies the original import, not the current file."
+  },
+  {
+    "file": "ItemSurface.cs",
+    "source": "DeepSpaceAutonomy/mod/ItemSurface.cs",
+    "source_sha256": "cad2c5f146140c8f93464a344285dca8d2ba8d2b117502de9d99ea77ae16f1a8",
+    "change": "Reused in APIbridge with namespace and subsequent project adaptations; source_sha256 identifies the original import, not the current file."
+  },
+  {
+    "file": "WindowSurface.cs",
+    "source": "DeepSpaceAutonomy/mod/WindowSurface.cs",
+    "source_sha256": "fadfbc13eabdd9f0d455a5f582d56bd4077914a33aa79e7b3d17e6492e1f318b",
+    "change": "Reused in APIbridge with namespace and subsequent project adaptations; source_sha256 identifies the original import, not the current file."
+  },
+  {
+    "file": "PanelSurface.cs",
+    "source": "DeepSpaceAutonomy/mod/PanelSurface.cs",
+    "source_sha256": "5f06dd68b29a4073e088e2b073a6791a3bf339b7a707f648392ccfde942328c4",
+    "change": "Reused in APIbridge with namespace and subsequent project adaptations; source_sha256 identifies the original import, not the current file."
+  },
+  {
+    "file": "ObservationIndex.cs",
+    "source": "DeepSpaceAutonomy/mod/ObservationIndex.cs",
+    "source_sha256": "ec20554647aebba7e97962673170e0034532cd5ced581b568dde4da721908679",
+    "change": "Reused in APIbridge with namespace and subsequent project adaptations; source_sha256 identifies the original import, not the current file."
+  },
+  {
+    "file": "PersistenceSurface.cs",
+    "source": "DeepSpaceAutonomy/mod/PersistenceSurface.cs",
+    "source_sha256": "383d6cb477465b5ca0af78087d0e8c246078a818f89ea8be3ace19ed80d4f0af",
+    "change": "Reused in APIbridge with namespace and subsequent project adaptations; source_sha256 identifies the original import, not the current file."
+  },
+  {
+    "file": "ActionVerification.cs",
+    "source": "DeepSpaceAutonomy/mod/ActionVerification.cs",
+    "source_sha256": "401edde3e0a3b85688be128f4df6884980b84e5462c10c0d4ea0f3b23aa72d64",
+    "change": "Reused in APIbridge with namespace and subsequent project adaptations; source_sha256 identifies the original import, not the current file."
+  }
+]
