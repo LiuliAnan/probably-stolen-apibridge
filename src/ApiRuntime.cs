@@ -24,7 +24,7 @@ namespace APIbridge
         private JObject observation = new JObject { ["ready"] = false };
         private JObject active;
         private Func<JObject> check;
-        private float deadline, nextPoll, nextPublish;
+        private float deadline, nextPoll, nextPublish, nextLegacyPoll;
         private long stateVersion;
         private string fingerprint;
         private bool loaded, stopped, nativeDevMode;
@@ -88,7 +88,22 @@ namespace APIbridge
             nextPoll = Time.realtimeSinceStartup + .1f;
             try
             {
-                foreach (string name in ModHelper.ListModDataFiles(ModEntry.Id).Where(n => RequestName.IsMatch(n)).OrderBy(n => n).Take(32))
+                // New clients publish an atomic single-request hint. Keep original request and
+                // dispatch files as the source of truth; the hint may be lost without losing work.
+                if (ModHelper.ModDataFileExists(ModEntry.Id, "inbox.json"))
+                {
+                    string name = null;
+                    try { name = (string)JObject.Parse(ModHelper.ReadModDataFileText(ModEntry.Id, "inbox.json"))["request_file"]; }
+                    catch (Exception ex) { log.Error("Invalid request hint: " + ex.Message); }
+                    finally { ModHelper.DeleteModDataFile(ModEntry.Id, "inbox.json"); }
+                    if (name != null && RequestName.IsMatch(name) && ModHelper.ModDataFileExists(ModEntry.Id, name)) Process(name);
+                    if (active != null) return;
+                }
+                // Backward-compatible recovery for old clients and concurrently missed hints.
+                // Avoid recursively sorting tens of thousands of historical receipts every frame.
+                if (Time.realtimeSinceStartup < nextLegacyPoll) return;
+                nextLegacyPoll = Time.realtimeSinceStartup + 10f;
+                foreach (string name in ModHelper.ListModDataFiles(ModEntry.Id).Where(n => RequestName.IsMatch(n)).Take(32))
                 { Process(name); if (active != null) break; }
             }
             catch (Exception ex) { log.Error("Request poll: " + ex.Message); }
@@ -252,6 +267,7 @@ namespace APIbridge
                 case "trade.buy": RequirePlayer(); Publish(); return surface.Trade.Settle(args, "buy");
                 case "trade.sell": RequirePlayer(); Publish(); return surface.Trade.Settle(args, "sell");
                 case "trade.wholesale": RequirePlayer(); Publish(); return surface.Trade.Settle(args, "wholesale");
+                case "trade.order_deliver": RequirePlayer(); Publish(); return surface.Trade.DeliverOrder(args);
                 case "shop.control": RequirePlayer(); Publish(); return surface.Trade.Control(args);
                 case "shop.report": RequirePlayer(); Publish(); return surface.Trade.Report();
                 case "developer.trade.enqueue":
@@ -269,6 +285,13 @@ namespace APIbridge
                     return surface.Workbench.PrepareWater(args);
                 case "machines.catalog": RequirePlayer(); return surface.Workbench.Production.Catalog();
                 case "power.inspect": RequirePlayer(); Publish(); return surface.Workbench.Production.Power(args);
+                case "machines.controls": RequirePlayer(); Publish(); return surface.Workbench.Manufacturing.Controls(args);
+                case "machines.control":
+                    RequirePlayer();
+                    if ((long?)args["expected_state_version"] != stateVersion) throw new InvalidOperationException("stale_state");
+                    return surface.Workbench.Manufacturing.Control(args);
+                case "chemistry.recipes": RequirePlayer(); Publish(); return surface.Workbench.Manufacturing.Recipes(args);
+                case "chemistry.select_recipe": RequirePlayer(); Publish(); return surface.Workbench.Manufacturing.RecipeSelect(args);
                 case "machines.inspect": RequirePlayer(); Publish(); return surface.Workbench.Machine(args);
                 case "hoppers.inspect": RequirePlayer(); Publish(); return surface.Workbench.Automation.InspectHopper(args);
                 case "hoppers.open": RequirePlayer(); Publish(); return surface.Workbench.Automation.OpenHopper(args);
@@ -404,15 +427,15 @@ namespace APIbridge
             return new JObject { ["mod_id"] = ModEntry.Id, ["version"] = ModEntry.Version,
                 ["operations"] = new JArray("capabilities.list", "state.query", "items.detail", "items.targets", "items.use", "items.move", "water.inspect", "water.close", "developer.water.prepare", "machines.inspect", "saves.list", "saves.open", "saves.close", "saves.load", "saves.confirm", "saves.duplicate", "saves.new_test",
                     "developer.console.catalog", "developer.console.execute", "developer.f9.open", "developer.f9.catalog", "developer.f9.execute", "developer.ui", "developer.ui.action", "developer.close_windows",
-                    "speed.get", "speed.set", "speed.restore", "speed.measure", "action.execute", "application.quit",
+                    "speed.get", "speed.set", "speed.restore", "speed.measure", "action.execute", "application.quit", "trade.order_deliver",
                     "trade.inspect", "trade.stage", "trade.select", "trade.buy", "trade.sell", "trade.wholesale", "shop.control", "shop.report", "developer.trade.enqueue", "developer.inspection.samples", "inspection.read", "inspection.close",
                     "storage.layout", "storage.open", "storage.accepts", "items.move.preview", "showcase.inspect", "showcase.move", "shop.ledger.start", "shop.ledger", "business.inspect", "knowledge.read", "bridge.stop", "bridge.resume",
                     "network.inspect", "network.select", "network.tab", "network.dial", "network.phone", "network.close", "network.purchase", "developer.network.prepare", "developer.test.checkpoint",
                     "afterhours.inspect", "afterhours.open", "afterhours.confirm_departure", "afterhours.choose_bag", "afterhours.close_map", "afterhours.select", "afterhours.travel", "afterhours.return", "afterhours.confirm_return",
-                    "afterhours.commissary.open", "afterhours.commissary.close", "afterhours.commissary.select", "afterhours.commissary.buy", "afterhours.commissary.redeem", "afterhours.scavenge", "developer.afterhours.samples", "developer.tools.prepare", "developer.production.prepare", "developer.automation.prepare", "machines.catalog", "power.inspect", "hoppers.inspect", "hoppers.open", "hoppers.configure", "hoppers.link", "hoppers.run", "hoppers.close", "vending.inspect", "vending.open", "vending.collect", "tools.catalog", "tools.read", "tools.genetics", "tools.close", "tools.match_label", "items.activate", "items.toggle", "items.confirmation", "items.confirm", "labels.inspect", "labels.set", "labels.close", "liquid.transfer"),
+                    "afterhours.commissary.open", "afterhours.commissary.close", "afterhours.commissary.select", "afterhours.commissary.buy", "afterhours.commissary.redeem", "afterhours.scavenge", "developer.afterhours.samples", "developer.tools.prepare", "developer.production.prepare", "developer.automation.prepare", "machines.catalog", "machines.controls", "machines.control", "chemistry.recipes", "chemistry.select_recipe", "power.inspect", "hoppers.inspect", "hoppers.open", "hoppers.configure", "hoppers.link", "hoppers.run", "hoppers.close", "vending.inspect", "vending.open", "vending.collect", "tools.catalog", "tools.read", "tools.genetics", "tools.close", "tools.match_label", "items.activate", "items.toggle", "items.confirmation", "items.confirm", "labels.inspect", "labels.set", "labels.close", "liquid.transfer"),
                 ["resources"] = new JArray("all", "finance", "run", "shop", "trade", "afterhours", "items", "containers", "stored_items", "stored_containers", "windows", "texts", "actions", "inventory", "last_inspection", "displayed_evidence"),
                 ["reused_modules"] = new JArray("PlayerSurface", "ItemSurface", "WindowSurface", "PanelSurface", "ObservationIndex", "PersistenceSurface", "ActionVerification"),
-                ["tool_inspection"] = "native_water_magnifier_strip_chemical_xray_and_enabled_gene_tooltip_after_actual_use", ["vision"] = false };
+                ["tool_inspection"] = "native_water_magnifier_strip_chemical_plant_xray_and_enabled_gene_tooltip_after_actual_use", ["vision"] = false };
         }
         private void Finish(string status, JObject result)
         {

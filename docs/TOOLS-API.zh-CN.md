@@ -1,6 +1,8 @@
-# 工具鉴定与物品操作 API（0.8.0）
+# 工具鉴定与物品操作 API（0.8.0 基础；0.11.0 植物扩展）
 
 目标版本 VERSION100-REV12 / 0.46D。所有游戏业务通过主线程执行原版回调，不调用视觉模型。当前实机覆盖与未测范围见 [S3b验收报告](S3B-VALIDATION-20261108.zh-CN.md)。
+
+0.11.0 在 REV13 实测植物分析仪的种子/生长目标，果实目标拒绝；见 [S4c–S4f 报告](S4CF-VALIDATION-20261113.zh-CN.md)。
 
 ## 工具结果
 
@@ -9,8 +11,8 @@
 | 操作 | 参数 | 返回与约束 |
 |---|---|---|
 | tools.catalog | 无 | 本版显式工具路由清单；不代表全游戏工具通过 |
-| tools.read | tool_item_id、item_id | 水质试纸、化学光谱仪、X光当前绑定结果；未使用、已关闭、换目标或已失效返回 available:false |
-| tools.close | kind=water_strip/chemical/xray | 关闭本接口绑定的原版面板 |
+| tools.read | tool_item_id、item_id | 植物分析仪、水质试纸、化学光谱仪、X光当前绑定结果；未使用、已关闭、换目标或已失效返回 available:false |
+| tools.close | kind=plant/water_strip/chemical/xray | 关闭本接口绑定的原版面板 |
 | tools.match_label | tool_item_id、item_id | 对当前真实水质扫描仪或化学光谱仪测量按原版按钮匹配标签；需要自有样本、当前面板和可用按钮 |
 | tools.genetics | tool_item_id、item_id | 自有基因扫描仪原版开启后，取得支持种子的原版基因词条 terms_text；关闭时无结果 |
 | items.toggle | item_id，可选 item_token | 执行原版开关，返回库存普通提示变化 |

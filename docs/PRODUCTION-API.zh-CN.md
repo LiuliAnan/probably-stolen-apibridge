@@ -1,6 +1,6 @@
-# 能源与基础生产 API（0.9.0）
+# 生产设备观察 API（0.11.0 / REV13）
 
-当前实现与实机通过范围分别记录；最终验收见 S4A 报告。游戏业务仍调用原版移动、工具、按钮和正常睡眠周期，不调用机器的内部生产周期。
+S4a/S4b 历史范围保留；S4c–S4f 实机范围见 [0.11.0 报告](S4CF-VALIDATION-20261113.zh-CN.md)。游戏业务仍调用原版移动、工具、按钮和正常睡眠周期，不调用机器的内部生产周期。
 
 | operation | args | 行为 |
 |---|---|---|
@@ -11,6 +11,8 @@
 | developer.production.prepare | item_id，scenario=block_output/release_output | 仅命名测试档的熔炉/3D打印机、当前已打开暴露输出；临时放入明确开发便签阻挡物，或移除本会话创建的阻挡物；恢复原版准入回调。不得将开发便签当成生产产物 |
 
 `machines.inspect` 的 `containers` 同时有稳定 `container_id`、`panel_index`、`native_role`、兼容 `role`、`members`、`content_complete` 和 `action_exposed`。原版 `module` 保留兼容名 `modules`，净水器的 `container` 保留 `water_container`；其他角色直接使用原版角色，避免把冰箱冷藏区、充能器电池区误判为模组槽。持续感知自有库存不要求打开机器；搬运仍要求相关库存打开和原版可达。
+
+0.11.0 目录扩至 24 类，包含水培、酒、化学、养殖和 DNA；提供当前原版按钮、radio、slider、range、tabs 及化学配方选择。准确参数见 [S4c–S4f API](S4C-API.zh-CN.md)。目录不代表所有物种、配方或升级均已验收。
 
 `condition_checks` 是当前库存、供电和原版配方判断的快照。`checks_complete:false` 表示没有统一的“必定成功”预测；不能据此推断全部故障原因、未来随机结果或未显示的内部质量。打印芯片的机器要求与材料检查来自原版公开谓词。缺少进度显示的机器不额外捏造进度百分比。
 

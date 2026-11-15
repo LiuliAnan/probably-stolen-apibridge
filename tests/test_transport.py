@@ -75,7 +75,8 @@ class TransportTests(unittest.TestCase):
         rendezvous = threading.Barrier(2)
 
         def link(source, destination):
-            rendezvous.wait(timeout=3)
+            if Path(destination).name.startswith('req-'):
+                rendezvous.wait(timeout=3)
             publish(source, destination)
 
         def submit(operation):
@@ -92,6 +93,27 @@ class TransportTests(unittest.TestCase):
         self.assertEqual(str(loser), 'request_id_conflict')
         request = json.loads((self.folder / f'req-{self.request_id}.json').read_text(encoding='utf-8'))
         self.assertEqual(request['operation'], winner)
+        self.assertFalse(list(self.folder.glob('*.tmp')))
+
+    def test_hint_collision_preserves_both_original_requests(self):
+        for rid in ('a' * 32, 'b' * 32):
+            with self.assertRaises(TimeoutError):
+                self.bridge.call('state.query', {'resource': rid}, timeout=.01, request_id=rid)
+        hint = self.bridge.read(self.folder / 'inbox.json')
+        self.assertEqual(hint['request_file'], 'req-' + 'a' * 32 + '.json')
+        self.assertEqual(len(list(self.folder.glob('req-*.json'))), 2)
+        self.assertFalse(list(self.folder.glob('*.tmp')))
+
+    def test_hint_failure_still_reconciles_published_request(self):
+        publish = os.link
+        def link(source, destination):
+            if Path(destination).name == 'inbox.json':
+                request = self.bridge.read(self.folder / ('req-' + self.request_id + '.json'))
+                self.write('res-' + self.request_id + '.json', {'request': request, 'status': 'completed'})
+                raise OSError('optional hint unavailable')
+            return publish(source, destination)
+        with patch('host.client.os.link', side_effect=link):
+            self.assertEqual(self.bridge.call('state.query', request_id=self.request_id)['status'], 'completed')
         self.assertFalse(list(self.folder.glob('*.tmp')))
 
 

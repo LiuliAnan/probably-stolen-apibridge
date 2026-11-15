@@ -6,7 +6,7 @@ using Newtonsoft.Json.Linq;
 
 namespace APIbridge
 {
-    // REV12 machinery panels and ordinary player tooltips. No production callback is invoked here.
+    // REV13 machinery panels and ordinary player tooltips. No production callback is invoked here.
     internal sealed class ProductionAccess
     {
         private readonly ItemSurface items;
@@ -31,12 +31,34 @@ namespace APIbridge
                 Entry("furnace", "normal_nightly_cycle"), Entry("desequencer", "normal_nightly_cycle"),
                 Entry("printer", "normal_nightly_cycle"), Entry("bottle_printer", "native_machine_button"),
                 Entry("fridge", "native_one_second_cooling_and_normal_nightly_cycle"),
-                Entry("vending_machine", "normal_regular_nightly_cycle_cash_stored"), Entry("vending_fountain", "normal_late_nightly_cycle_cash_stored")),
+                Entry("vending_machine", "normal_regular_nightly_cycle_cash_stored"), Entry("vending_fountain", "normal_late_nightly_cycle_cash_stored"),
+                Entry("hydroponic", "normal_nightly_cycle"), Entry("wine_bottle", "native_ferment_button_then_normal_nightly_cycle"), Entry("wine_rack", "normal_nightly_aging_cycle"),
+                Entry("blender", "native_machine_button"), Entry("heating_plate", "native_one_second_temperature_control"),
+                Entry("evaporator", "normal_nightly_cycle"), Entry("chem_finisher", "native_recipe_picker_and_machine_button"),
+                Entry("animal_cage", "normal_nightly_husbandry"), Entry("livestock_feed_dispenser", "native_feed_button_and_normal_nightly_feeding"),
+                Entry("ras", "normal_nightly_aquaculture"), Entry("auto_butcher", "native_manual_or_normal_nightly_host_cycle"),
+                Entry("vacuum_robot", "native_activate_or_normal_late_nightly_cleanup_no_battery_required"),
+                Entry("plant_dna_manipulator", "normal_nightly_cycle")),
                 ["controls"] = "current_action_execute_revalidates_visible_reachable_native_widget",
                 ["inspection"] = "owned_storage_continuous_current_nonowned_exposed_only",
-                ["validation_scope"] = "see_S4A_and_S4B_reports_per_machine_not_all_recipes_or_variants" };
+                ["validation_scope"] = "see_per_domain_validation_reports_catalog_is_not_runtime_acceptance_or_all_recipe_coverage" };
         }
         private static JObject Entry(string id, string mode) { return new JObject { ["identifier"] = id, ["drive"] = mode }; }
+        private static IEnumerable<GameInventory> PanelInventories(IEnumerable<GraphNodeStorage> roots)
+        {
+            var seen = new HashSet<GraphNodeStorage>();
+            var pending = new Stack<GraphNodeStorage>(roots);
+            while (pending.Count > 0)
+            {
+                var node = pending.Pop();
+                if (node == null || !seen.Add(node)) continue;
+                if (node is GameInventory inventory) { yield return inventory; continue; }
+                // Layout wrappers can contain intake slots. Stop at inventories so this
+                // never descends into an item's contents or another machine's panels.
+                if (node is GameItem || node is PixelWindow) continue;
+                foreach (var child in node.children) pending.Push(child);
+            }
+        }
         private JObject PowerItem(GameItem item)
         {
             string text = Text(item);
@@ -81,7 +103,7 @@ namespace APIbridge
                 {
                     var panel = row.Panels[p]; var storage = new List<GraphNodeStorage>(); panel.CollectStorage(storage);
                     panels.Add(new JObject { ["panel_index"] = p, ["native_role"] = panel.role, ["hidden"] = panel.isHidden });
-                    foreach (var inv in storage.OfType<GameInventory>())
+                    foreach (var inv in PanelInventories(storage))
                     {
                         string id = items.ContainerIdentity(inv);
                         var stored = items.StoredContainers.FirstOrDefault(c => c.Key == id).Value;

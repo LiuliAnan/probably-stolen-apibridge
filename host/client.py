@@ -16,7 +16,9 @@ def default_folder() -> Path:
 
 class Bridge:
     def __init__(self, folder=None):
-        self.folder = Path(folder) if folder else default_folder()
+        # Use the physical directory for exclusive temporary files and hard links
+        # when the game's data path is redirected through a directory junction.
+        self.folder = (Path(folder) if folder else default_folder()).resolve()
 
     @staticmethod
     def read(path):
@@ -95,6 +97,21 @@ class Bridge:
                     raise RuntimeError('request_id_conflict')
             finally:
                 tmp.unlink(missing_ok=True)
+        # Optional fast-path hint: atomically publish without overwriting another client.
+        # A missed hint is recovered by the game's periodic legacy request scan.
+        hint_tmp = self.folder / f'.inbox.{uuid.uuid4().hex}.tmp'
+        try:
+            hint_tmp.write_text(json.dumps({'request_file': request_path.name}), encoding='utf-8')
+            try:
+                os.link(hint_tmp, self.folder / 'inbox.json')
+            except FileExistsError:
+                pass
+        except OSError:
+            # Original request is already published. Hint failure must not interrupt
+            # receipt reconciliation or turn into an apparent pre-dispatch failure.
+            pass
+        finally:
+            hint_tmp.unlink(missing_ok=True)
         deadline = time.monotonic() + timeout
         while time.monotonic() < deadline:
             result = self.result(request_id)

@@ -27,18 +27,19 @@ namespace APIbridge
         {
             var rows = new JArray();
             foreach (var pair in new[] { Tuple.Create("magnifier", "inspection.read"), Tuple.Create("aquascan", "water.inspect"),
-                Tuple.Create("water_test_strip", "tools.read"), Tuple.Create("chem_scanner", "tools.read"), Tuple.Create("xray_scanner", "tools.read"),
+                Tuple.Create("plant_analyser", "tools.read"), Tuple.Create("water_test_strip", "tools.read"), Tuple.Create("chem_scanner", "tools.read"), Tuple.Create("xray_scanner", "tools.read"),
                 Tuple.Create("gene_scanner", "items.toggle_then_tools.genetics"), Tuple.Create("aug_scanner", "items.activate_then_native_tooltip_for_current_customer"),
                 Tuple.Create("metal_scanner", "passive_afterhours_scavenging_not_item_identification") })
                 rows.Add(new JObject { ["tool_identifier"] = pair.Item1, ["result_route"] = pair.Item2,
-                    ["consumption_policy"] = "native_callbacks_only_see_tool_tooltip", ["test_coverage"] = "docs/S3B-VALIDATION-20261108.zh-CN.md" });
+                    ["consumption_policy"] = "native_callbacks_only_see_tool_tooltip", ["test_coverage"] = pair.Item1 == "plant_analyser" ? "docs/S4CF-VALIDATION-20261113.zh-CN.md" : "docs/S3B-VALIDATION-20261108.zh-CN.md" });
             return new JObject { ["tools"] = rows, ["vision_model_used"] = false,
-                ["scope"] = "REV12_diagnostics_explicit_rows_not_every_tool_or_machine_in_game" };
+                ["scope"] = "REV13_diagnostics_explicit_rows_not_every_tool_or_machine_in_game" };
         }
         internal static string Kind(GameItem source)
         {
             switch (source.identifier)
             {
+                case "plant_analyser": return "plant";
                 case "water_test_strip": return "water_strip";
                 case "chem_scanner": return "chemical";
                 case "xray_scanner": return "xray";
@@ -56,7 +57,7 @@ namespace APIbridge
         internal void Bind(GameItemElement source, GameItemElement target)
         {
             string kind = Kind(source);
-            bool bound = kind == "water_strip" ? Active(WaterStripUIManager.Instance?.panel) && WaterStripUIManager.Instance.currentWaterContainer == target :
+            bool bound = kind == "plant" ? Active(PlantAnalyserUIManager.Instance?.UIPanel) && PlantAnalyserUIManager.Instance.currentItem == target : kind == "water_strip" ? Active(WaterStripUIManager.Instance?.panel) && WaterStripUIManager.Instance.currentWaterContainer == target :
                 kind == "chemical" ? Active(ChemScannerUIManager.Instance?.panel) && ChemScannerUIManager.Instance.currentScannedItem == target :
                 kind == "xray" && EmporiumEntry.Instance.responseWindowClosable.IsVisible();
             if (kind == null || !bound) return;
@@ -86,7 +87,19 @@ namespace APIbridge
                 ["tool_item_id"] = items.Identity(b.Tool), ["scan_sequence"] = b.Sequence,
                 ["read_at_ms"] = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), ["precision"] = "native_display_only",
                 ["hidden_answer_read"] = false, ["vision_model_used"] = false };
-            if (b.Kind == "water_strip")
+            if (b.Kind == "plant")
+            {
+                var ui = PlantAnalyserUIManager.Instance;
+                if (!Active(ui?.UIPanel) || ui.currentItem != b.Target) return Unavailable();
+                ui.Refresh();
+                result["title"] = Clean(ui.titleTMP.text);
+                result["nutriment_range"] = Clean(ui.nutrimentRangeTMP.text);
+                result["nutrient_use"] = Clean(ui.nutrientUseTMP.text);
+                result["contaminant_sensitivity"] = Clean(ui.contaminantSensitivityTMP.text);
+                result["water_usage"] = Clean(ui.waterUsageTMP.text);
+                result["growth_status"] = ui.growthScoreImage.gameObject.activeInHierarchy ? Clean(ui.body2TMP.text) : null;
+            }
+            else if (b.Kind == "water_strip")
             {
                 var ui = WaterStripUIManager.Instance;
                 if (!Active(ui?.panel) || ui.currentWaterContainer != b.Target) return Unavailable();
@@ -120,14 +133,15 @@ namespace APIbridge
         internal JObject Close(JObject args)
         {
             string kind = (string)args["kind"];
-            if (kind != "water_strip" && kind != "chemical" && kind != "xray") throw new ArgumentException("kind_water_strip_chemical_or_xray");
-            bool bound = bindings.Values.Any(b => b.Kind == kind && (kind == "water_strip" ? Active(WaterStripUIManager.Instance?.panel) && WaterStripUIManager.Instance.currentWaterContainer == b.Target :
+            if (kind != "plant" && kind != "water_strip" && kind != "chemical" && kind != "xray") throw new ArgumentException("kind_plant_water_strip_chemical_or_xray");
+            bool bound = bindings.Values.Any(b => b.Kind == kind && (kind == "plant" ? Active(PlantAnalyserUIManager.Instance?.UIPanel) && PlantAnalyserUIManager.Instance.currentItem == b.Target : kind == "water_strip" ? Active(WaterStripUIManager.Instance?.panel) && WaterStripUIManager.Instance.currentWaterContainer == b.Target :
                 kind == "chemical" ? Active(ChemScannerUIManager.Instance?.panel) && ChemScannerUIManager.Instance.currentScannedItem == b.Target :
                 EmporiumEntry.Instance.responseWindowClosable.IsVisible() && EmporiumEntry.Instance.responseInventoryClosable.childItems.SequenceEqual(b.Silhouettes)));
             if (bound)
             {
                 OperationBoundary.Touch();
-                if (kind == "water_strip") WaterStripUIManager.Instance.Close();
+                if (kind == "plant") PlantAnalyserUIManager.Instance.HideUI();
+                else if (kind == "water_strip") WaterStripUIManager.Instance.Close();
                 else if (kind == "chemical") ChemScannerUIManager.Instance.Close();
                 else EmporiumEntry.Instance.HideResponseWindow();
             }

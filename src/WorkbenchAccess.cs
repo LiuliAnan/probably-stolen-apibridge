@@ -14,13 +14,14 @@ namespace APIbridge
         private readonly ItemSurface items;
         internal readonly Func<UnityEngine.Component, bool> Reachable;
         internal readonly ToolAccess Tools;
+        internal readonly ManufacturingAccess Manufacturing;
         internal readonly ItemOperations Operations;
         private GameItemElement scanTool, scanTarget;
         private long scanSequence;
         private InspectionAccess inspection;
         internal readonly KnowledgeAccess Knowledge;
         internal InspectionAccess Inspection { get { return inspection ?? (inspection = new InspectionAccess(items)); } }
-        internal WorkbenchAccess(ItemSurface surface, Func<UnityEngine.Component, bool> reachable) { items = surface; Reachable = reachable; Knowledge = new KnowledgeAccess(items); Tools = new ToolAccess(items, this); Operations = new ItemOperations(items, this); }
+        internal WorkbenchAccess(ItemSurface surface, Func<UnityEngine.Component, bool> reachable) { items = surface; Reachable = reachable; Knowledge = new KnowledgeAccess(items); Tools = new ToolAccess(items, this); Manufacturing = new ManufacturingAccess(items, this); Operations = new ItemOperations(items, this); }
         internal void Invalidate(GameItem item, string reason) { Knowledge.Invalidate(item, reason); Tools.Invalidate(item, reason); }
         internal void InvalidateAll(string reason) { Knowledge.InvalidateAll(reason); Tools.InvalidateAll(reason); }
         internal void CheckInteraction()
@@ -78,7 +79,7 @@ namespace APIbridge
             Inspection.Bind(source, target); Tools.Bind(source, target); Operations.Bind(source, target);
             var measurement = Measurement(target); var magnifier = Inspection.Read(target);
             var diagnostic = Tools.Read(source, target); var delta = Operations.Delta(inventoryBefore);
-            Knowledge.Remember(target, "water", measurement); Knowledge.Remember(target, "magnifier", magnifier);
+            Knowledge.Remember(target, "diagnostic", diagnostic); Knowledge.Remember(target, "water", measurement); Knowledge.Remember(target, "magnifier", magnifier);
             return new JObject { ["status"] = "invoked", ["source_before"] = beforeSource, ["target_before"] = beforeTarget,
                 ["source_after"] = source.IsDestroyed() ? null : Tooltip(source),
                 ["target_after"] = target.IsDestroyed() ? null : Tooltip(target),

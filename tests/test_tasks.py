@@ -187,7 +187,7 @@ class TaskTests(unittest.TestCase):
         with self.assertRaises(TaskHalt): task.resume()
 
     def test_tool_consumption_and_unpack_timeout_never_repeat(self):
-        for operation in ('items.use', 'liquid.transfer', 'items.confirm'):
+        for operation in ('items.use', 'liquid.transfer', 'items.confirm', 'machines.control', 'trade.order_deliver'):
             with self.subTest(operation=operation):
                 b = FakeBridge(); b.timeout = True
                 task = Task(b, [{'operation': operation, 'args': {'target_item_id': 'exact-sample'},
@@ -203,7 +203,7 @@ class TaskTests(unittest.TestCase):
 
     def test_diagnostic_routes_remain_in_player_task_scope(self):
         b = FakeBridge()
-        for operation in ('tools.read', 'tools.match_label', 'labels.set', 'liquid.transfer', 'machines.inspect', 'power.inspect', 'hoppers.inspect', 'hoppers.configure', 'vending.open', 'vending.collect'):
+        for operation in ('tools.read', 'tools.match_label', 'labels.set', 'liquid.transfer', 'machines.inspect', 'machines.controls', 'machines.control', 'chemistry.recipes', 'chemistry.select_recipe', 'trade.order_deliver', 'power.inspect', 'hoppers.inspect', 'hoppers.configure', 'vending.open', 'vending.collect'):
             task = Task(b, [{'operation': operation, 'verify': [{'path': 'result.verified', 'eq': True}]}])
             task.tick()
             self.assertEqual(task.tick()['status'], 'completed')

@@ -5,7 +5,7 @@ namespace APIbridge
     public sealed class ModEntry : IMod
     {
         internal const string Id = "apibridge";
-        internal const string Version = "0.10.0";
+        internal const string Version = "0.11.0";
         private GameObject root;
         private ModLog log;
         private ConfigEntry<bool> enabled, developer;

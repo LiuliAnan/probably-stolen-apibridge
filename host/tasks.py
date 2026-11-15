@@ -51,7 +51,7 @@ class Task:
                 raise ValueError('unsupported_step_kind')
             if step.get('kind', 'call') == 'call':
                 op = step.get('operation', '')
-                if not op.startswith(('items.', 'storage.', 'trade.', 'shop.', 'showcase.', 'inspection.', 'water.', 'business.', 'knowledge.', 'network.', 'afterhours.', 'tools.', 'labels.', 'liquid.', 'machines.', 'power.', 'hoppers.', 'vending.', 'action.')):
+                if not op.startswith(('items.', 'storage.', 'trade.', 'shop.', 'showcase.', 'inspection.', 'water.', 'business.', 'knowledge.', 'network.', 'afterhours.', 'tools.', 'labels.', 'liquid.', 'machines.', 'chemistry.', 'power.', 'hoppers.', 'vending.', 'action.')):
                     raise ValueError('task_operation_outside_player_scope')
                 if not step.get('verify'):
                     raise ValueError('call_requires_observable_verify_conditions')

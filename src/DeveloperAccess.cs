@@ -70,7 +70,12 @@ namespace APIbridge
             if (command == "loot-roll" && parameters.Count > 1 && (!int.TryParse((string)parameters[1], out int count) || count < 1 || count > 1000))
                 throw new ArgumentException("loot_roll_count_1_to_1000");
             if (QuantumConsole.Instance == null) throw new InvalidOperationException("console_not_ready");
-            string text = command + (parameters.Count == 0 ? "" : " " + String.Join(" ", parameters.Select(v => "\"" + (string)v + "\"")));
+            // QC passes numeric tokens directly to Convert.ChangeType. Quotes are
+            // scope delimiters for string arguments, not numeric escaping.
+            string text = command + (parameters.Count == 0 ? "" : " " + String.Join(" ", parameters.Select(v => {
+                string value = (string)v;
+                return value.Length == 0 || value.Any(Char.IsWhiteSpace) ? "\"" + value + "\"" : value;
+            })));
             var console = QuantumConsole.Instance;
             var logs = new JArray(); var sync = new object();
             Action<ILog> handler = entry => { lock (sync) { if (logs.Count < 64) logs.Add(new JObject { ["type"] = entry.Type.ToString(), ["text"] = entry.Text }); } };

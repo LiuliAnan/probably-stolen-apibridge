@@ -62,8 +62,8 @@ namespace APIbridge
             if (ledgerId == null) return new JObject { ["available"] = false, ["reason"] = "start_ledger_before_business_actions" };
             var transactions = trade.Transactions.Skip(firstTransaction).Select(t => (JObject)t.DeepClone()).ToArray();
             var verified = transactions.Where(t => (bool)t["verified"]).ToArray();
-            long sales = verified.Where(t => (string)t["mode"] == "sell").Sum(t => (long)t["price"]);
-            long purchases = verified.Where(t => (string)t["mode"] != "sell").Sum(t => (long)t["price"]);
+            long sales = verified.Where(t => (string)t["mode"] == "sell" || (string)t["mode"] == "gun_order").Sum(t => (long)t["price"]);
+            long purchases = verified.Where(t => (string)t["mode"] == "buy" || (string)t["mode"] == "wholesale").Sum(t => (long)t["price"]);
             long serviceDelta = services.Sum(t => (long)t["delta"]);
             long cycleDelta = cycles.Sum(t => (long)t["delta"]);
             long networkCost = networkPayments.Sum(t => (long)t["cash_spent"]);

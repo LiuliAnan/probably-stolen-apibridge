@@ -1,12 +1,20 @@
 # APIbridge
 
-面向本机测试和后续 AI 的游戏桥接模组。当前开发版 `0.10.0`，目标为 `VERSION 100-REV12 / 0.46D`。S0、S1、S2 的0.4.0基线见 [原报告](docs/S012-VALIDATION-20261107.zh-CN.md)；当前构建的验收范围见 [STATUS](STATUS.md)，调用参数见 [API](docs/API.zh-CN.md)。作者署名仍为开发占位，尚未准备工坊发布。
+本机工程已迁至 `D:\CodexProjects\APIbridge`，接口通信位于 `D:\CodexArtifacts\APIbridge\game-transport`；原 C 盘入口保留目录连接。位置、完整性与兼容性记录见[存储迁移](docs/STORAGE-MIGRATION-20261115.zh-CN.md)。
+
+11月15日完成S4b-07/08专用容器与生产销售组合：72条槽位准入、四类实际类型拒绝、两件药片生产与净水售卖、两个正常保险夜晚、现金26461＋(-244)＋63＝26280，差额0。42项宿主测试通过；最终283第32天/26280/323件/103容器冷启动一致，全部1×，进程0。仅使用`.local/s4-integration-20261115/progress.json`继续，旧售卖指针保留历史；见[组合报告](docs/S4-INTEGRATION-VALIDATION-20261115.zh-CN.md)与[计划](docs/S4-INTEGRATION-PLAN-20261115.zh-CN.md)。S4只余S4a-01—08。
+
+0.11.0 在本机 VERSION 100-REV13 / Steam build 26525552 完成 S4c–S4f 主要代表闭环和最终保存重载；本地开发包为 dist/APIbridge-0.11.0-dev.zip。水培/酿酒、化学制剂、养殖与 DNA、枪械制作及现场订单的真实结果和未覆盖边界见 [本轮验收](docs/S4CF-VALIDATION-20261113.zh-CN.md)，逐项进度见 [S4 TODO](docs/S4-TODO.zh-CN.md)。恢复前已核对 [游戏更新](docs/UPDATE-CHECK-20261113.zh-CN.md)；REV14 与 12 月 10 日控制台/files 迁移仍未验收。
+
+11月14日历史批次完成S4b-04/05/06售卖补验收：两次扩容和吸引力升级、三水槽/水源实际准入、三档实扫水、四晚保险正常周期及账目核对；38项宿主测试通过。当轮283第30天、现金26461、324件/103容器，15台机器和5只断连料斗真正退出冷启动重载一致，全部1×，游戏已正常退出。见[售卖报告](docs/S4-VENDING-VALIDATION-20261114.zh-CN.md)与[已执行计划](docs/S4-VENDING-PLAN-20261114.zh-CN.md)。该轮入口`.local/s4-vending-20261114/progress.json`已改为11月15日最新接续的指针。
+
+面向本机测试和后续 AI 的游戏桥接模组。当前分支 codex/apibridge-s4c；只在 283 / APIbridge-test-S4cf-1109 测试，原 209/210 不动，不处理其他新分支。全局测试最高 2×，对话/队列/到离店 1×，即时文字关闭。当前构建与历史交付范围见 [STATUS](STATUS.md)，参数见 [API](docs/API.zh-CN.md)。作者仍为开发占位；本轮按用户授权将源码、宿主、测试和文档同步到既有 Private GitHub 仓库，0.11.0 开发包保留本地。
 
 后续开发顺序和逐段通过条件见[剩余任务与分段验收](docs/REMAINING-ROADMAP.zh-CN.md)。
 
-独立仓库的目录、环境配置和构建方式见[仓库与开发环境](docs/REPOSITORY.zh-CN.md)。首次克隆请将`config/settings.example.json`复制为`.local/settings.json`并修改本机路径；可安装的0.10.0开发包在GitHub Release附件中。原始测试证据保留在开发机，仓库收录[精简验收摘要](docs/validation/0.10.0-summary.json)。
+独立仓库的目录、环境配置和构建方式见[仓库与开发环境](docs/REPOSITORY.zh-CN.md)。首次克隆请将`config/settings.example.json`复制为`.local/settings.json`并修改本机路径；此前 0.10.0 开发包在私有 GitHub Release；当前 0.11.0 开发包保留本地，源码和验收文档按本轮授权同步至私有分支。原始测试证据保留在开发机，仓库收录[精简验收摘要](docs/validation/0.10.0-summary.json)。
 
-0.10.0新增S4b料斗转运与夜间售货/售水：原版连接、筛选、保留数量、顺序和事件触发，机器余额及实际取款分开核算。按用途使用普通/扩建/化学储藏区、机器区、工具箱、啤酒箱与腰包，实测箱间转运、关闭后读取和容量恢复。参数见[自动转运API](docs/AUTOMATION-API.zh-CN.md)，范围见[S4b报告](docs/S4B-VALIDATION-20261108.zh-CN.md)。下一段S4c水培与酿酒另行推进。
+0.10.0新增S4b料斗转运与夜间售货/售水：原版连接、筛选、保留数量、顺序和事件触发，机器余额及实际取款分开核算。按用途使用普通/扩建/化学储藏区、机器区、工具箱、啤酒箱与腰包，实测箱间转运、关闭后读取和容量恢复。参数见[自动转运API](docs/AUTOMATION-API.zh-CN.md)，范围见[S4b报告](docs/S4B-VALIDATION-20261108.zh-CN.md)。0.11.0 扩展水培/酒、化学、养殖和 DNA；机器当前控件、化学配方、植物分析与枪匠订单接口见 [S4c–S4f API](docs/S4C-API.zh-CN.md)。
 
 0.9.0新增S4a能源与基础生产：机器槽位与当前条件、普通电池电量、转换器与阵列邻接查询，配合原版搬运、控制和正常过夜。九类设备、代表配方及异常恢复按[S4a报告](docs/S4A-VALIDATION-20261108.zh-CN.md)声明；参数见[生产API](docs/PRODUCTION-API.zh-CN.md)。测试结束营业前启用保险并核对费用；水质仍使用实际工具。
 
@@ -43,7 +51,7 @@ print(b.call('saves.list'))
 print(b.call('saves.load', {'slot_id': 211}))  # 先核对实际列表
 print(b.call('state.query', {'resource': 'items'}))
 print(b.call('developer.f9.catalog'))
-print(b.call('speed.set', {'global': 4, 'dialogue': 8, 'queue': 4}))
+print(b.call('speed.set', {'global': 2, 'dialogue': 1, 'queue': 1, 'arrive': 1, 'leave': 1, 'instant_text': False}))
 print(b.call('speed.measure', {'seconds': 3}))
 print(b.call('speed.restore'))
 ```

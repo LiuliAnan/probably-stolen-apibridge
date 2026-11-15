@@ -1,0 +1,318 @@
+{
+  "version": "0.11.0",
+  "date": "2026-11-13",
+  "phase": "representative_scope_verified",
+  "game_version": "VERSION 100-REV13",
+  "steam_build": "26525552",
+  "game_assembly_sha256": "725CB999D019DFF1FF31BED353C7F9BB8D81A7605A15DE1F80F5A3A6CF7B1D05",
+  "files": {
+    "APIbridge.dll": "C29461CFFA0EE29DB772C772B49F75E940EF8022AC8C63AE095320489955E0DF",
+    "manifest.xml": "A324DA7B9DB3B6B328DA9C9F65CD0B4730B9E615ACEE13F756B770F15BC5102F"
+  },
+  "package_sha256": "D495040033BD96AD42821213634CCFE5E33B375A473F6032F57944571E8BF56F",
+  "official_scan": {
+    "methods": 845,
+    "declared": "none",
+    "detected": "none",
+    "future_files_warnings": 7
+  },
+  "host_tests_passed": 27,
+  "reload": {
+    "inventory_signature_equal": true,
+    "inventory_count": 189,
+    "machine_signature_differences": [],
+    "day": 13,
+    "cash": 28827,
+    "old_session_id_rejected": true,
+    "slot_id": 283,
+    "before": "final-day13-reload-before-20261113.json",
+    "after": "final-day13-reload-after-20261113.json"
+  },
+  "speed_final": {
+    "mod_id": "nicokobo.speed-up",
+    "available": true,
+    "actual_time_scale": 1.0,
+    "in_game": true,
+    "restore_available": true,
+    "Enabled": true,
+    "SpeedMultiplier": 1.0,
+    "QueueDelayMultiplier": 1.0,
+    "ClientAnimEnabled": true,
+    "ClientArriveSpeed": 1.0,
+    "ClientLeaveSpeed": 1.0,
+    "GlobalSpeedEnabled": true,
+    "GlobalSpeedMultiplier": 1.0,
+    "InstantText": false
+  },
+  "insured_normal_nights": 12,
+  "original_saves_unchanged": true,
+  "game_process_count_at_delivery": 0,
+  "scope_report": "docs/S4CF-VALIDATION-20261113.zh-CN.md",
+  "todo": "docs/S4-TODO.zh-CN.md",
+  "candidate_scope_note": "Early production nights belong to B7E6B873...; control fix/assembly/order/nights7-9 to EC637794...; final C29461CF... validated scan/numeric rejection/reloads/controls/nights10-12. Not a full all-domain rerun on final DLL.",
+  "dna_application": {
+    "result": "success",
+    "yield_trait_before": "II +34%",
+    "yield_trait_after": "III +46%",
+    "complexity_before": 8,
+    "complexity_after": 12,
+    "heat_after": 6,
+    "disk_uses_before": 2,
+    "disk_uses_after": 1,
+    "inputs_cleared": true
+  },
+  "unverified": [
+    "all recipes/species/upgrades",
+    "all inventory roots simultaneously full; representative local congestion covered in followup_20261114",
+    "cross-day orders",
+    "S5b persistent task/knowledge/ledger recovery",
+    "REV14 runtime and December 10 console/files migration"
+  ],
+  "unknown_receipt_reconciled_but_preserved": "f31c7c6e7252427188149e004fd7fad3: quoted numeric parsing failed before command invocation; original receipt remains outcome_unknown.",
+  "raw_evidence": ".local/s4cf-20261109/runtime retained locally; not included in repository or runtime package.",
+  "followup_20261114": {
+    "scope": [
+      "S4c-06",
+      "S4d-09",
+      "S4f-05"
+    ],
+    "result": "verified",
+    "report": "docs/S4-BOUNDARY-VALIDATION-20261114.zh-CN.md",
+    "host_tests_passed": 31,
+    "dll_rebuilt": false,
+    "official_scan_rerun": false,
+    "reload": {
+      "items": 284,
+      "containers": 93,
+      "day": 22,
+      "cash": 27357,
+      "inventory_and_machine_signatures_equal": true
+    },
+    "speed_all_one": true,
+    "game_process_count": 0,
+    "original_saves_unchanged": true,
+    "package_unchanged": true,
+    "raw_evidence": ".local/s4-boundaries-20261114",
+    "receipts": {
+      "unique": 3240,
+      "statuses": {
+        "completed": 2953,
+        "invoked": 275,
+        "rejected": 10,
+        "accepted": 2
+      },
+      "errors": {
+        "item_not_currently_exposed": 3,
+        "stale_state": 6,
+        "native_target_unavailable": 1
+      }
+    },
+    "insured_normal_nights": 9
+  },
+  "latest_checkpoint": {
+    "slot_id": 283,
+    "items": 324,
+    "containers": 103,
+    "day": 30,
+    "cash": 26461,
+    "inventory_and_machine_signatures_equal": true,
+    "hopper_settings_and_unlinked_state_equal": true,
+    "vending_core_upgrades_and_empty_state_equal": true,
+    "progress": ".local/s4-vending-20261114/progress.json",
+    "snapshot": ".local/s4-vending-20261114/final-day30-reload-after.json"
+  },
+  "followup_hoppers_20261114": {
+    "scope": [
+      "S4b-01",
+      "S4b-02",
+      "S4b-03"
+    ],
+    "result": "verified",
+    "report": "docs/S4-HOPPER-VALIDATION-20261114.zh-CN.md",
+    "host_tests_passed": 34,
+    "dll_rebuilt": false,
+    "official_scan_rerun": false,
+    "reload": {
+      "items": 307,
+      "containers": 95,
+      "day": 26,
+      "cash": 26871,
+      "inventory_and_machine_signatures_equal": true,
+      "hopper_settings_and_unlinked_state_equal": true
+    },
+    "insured_normal_nights": 4,
+    "manual_recovery": {
+      "first_moved": 1,
+      "repeat_moved": 0,
+      "night_not_replayed": true
+    },
+    "speed_all_one": true,
+    "game_process_count": 0,
+    "original_saves_unchanged": true,
+    "installation_unchanged": true,
+    "package_unchanged": true,
+    "receipts": {
+      "unique": 1994,
+      "statuses": {
+        "completed": 1841,
+        "invoked": 147,
+        "rejected": 4,
+        "accepted": 2
+      },
+      "errors": {
+        "stale_state": 4
+      }
+    },
+    "raw_evidence": ".local/s4-hoppers-20261114",
+    "unverified": [
+      "all equal-order contention permutations",
+      "all inventory roots simultaneously full",
+      "S4b-04 through S4b-08 sales/upgrades/extended storage integration"
+    ]
+  },
+  "followup_vending_20261114": {
+    "scope": [
+      "S4b-04",
+      "S4b-05",
+      "S4b-06"
+    ],
+    "phase": "verified",
+    "reload": {
+      "items": 324,
+      "containers": 103,
+      "day": 30,
+      "cash": 26461,
+      "inventory_and_machine_signatures_equal": true,
+      "hopper_settings_and_unlinked_state_equal": true,
+      "vending_core_upgrades_and_empty_state_equal": true
+    },
+    "host_tests": {
+      "passed": 38,
+      "elapsed_seconds": 2.155,
+      "command": "D:/ANACONDA/python.exe -X utf8 -m unittest discover -s tests",
+      "exit_code": 0,
+      "new_cases": 4
+    },
+    "receipts": {
+      "unique": 3966,
+      "statuses": {
+        "invoked": 253,
+        "completed": 3697,
+        "rejected": 13,
+        "accepted": 3
+      },
+      "errors": {
+        "no_native_slot_for_full_requested_quantity": 9,
+        "item_not_currently_exposed": 1,
+        "stale_state": 3
+      }
+    },
+    "dll_rebuilt": false,
+    "game_process_count": 0,
+    "water_sales": [
+      {
+        "night": 28,
+        "dispensed_ml_from_scanner_rounded": {
+          "boundary_clean_jug": 556.16,
+          "vend_hq_bottle": 699.985,
+          "vend_pure_bottle": 250.0
+        }
+      },
+      {
+        "night": 29,
+        "dispensed_ml_from_scanner_rounded": {
+          "boundary_clean_jug": 750.0,
+          "vend_hq_bottle": 49.995,
+          "vend_pure_bottle": 250.0
+        }
+      }
+    ],
+    "report": "docs/S4-VENDING-VALIDATION-20261114.zh-CN.md",
+    "raw_evidence": ".local/s4-vending-20261114",
+    "insured_normal_nights": 4,
+    "actual_collected_income": 291,
+    "unexplained_cash_delta": 0,
+    "original_saves_unchanged": true,
+    "installation_unchanged": true,
+    "package_unchanged": true,
+    "remaining": [
+      "S4b-07",
+      "S4b-08",
+      "other unchecked S4/S5/S6/S7 goals"
+    ]
+  },
+  "integration_followup_20261115": {
+    "scope": [
+      "S4b-07",
+      "S4b-08"
+    ],
+    "reload": {
+      "items": 323,
+      "containers": 103,
+      "machines": 15,
+      "hoppers": 5,
+      "day": 32,
+      "cash": 26280,
+      "inventory_and_machine_signatures_equal": true,
+      "hopper_settings_and_unlinked_state_equal": true,
+      "vending_balances_zero_and_empty": true,
+      "new_bridge_session_confirmed": true
+    },
+    "host_tests": {
+      "passed": 42
+    },
+    "admission_matrix_rows": 72,
+    "product_conservation": {
+      "produced_item_ids": [
+        "instance:c26c99e170124b8091c680cb2a97a2ef:542",
+        "instance:c26c99e170124b8091c680cb2a97a2ef:590"
+      ],
+      "sold_item_ids": [
+        "instance:c26c99e170124b8091c680cb2a97a2ef:542",
+        "instance:c26c99e170124b8091c680cb2a97a2ef:590"
+      ],
+      "retained_item_ids": [],
+      "produced_units": 2,
+      "sold_units": 2,
+      "retained_units": 0,
+      "balanced": true
+    },
+    "combined_accounting": {
+      "opening_cash": 26461,
+      "normal_sleep_delta": -244,
+      "collected_by_machine": {
+        "vending_machine": 2,
+        "vending_fountain": 61
+      },
+      "collected_income": 63,
+      "uncollected_by_machine": {
+        "vending_machine": 0,
+        "vending_fountain": 0
+      },
+      "final_cash": 26280,
+      "unexplained_cash_delta": 0,
+      "services_are_sleep_subset": true
+    },
+    "machine_sales": {
+      "goods": 2,
+      "water": 61
+    },
+    "water_sold_display_ml": 700.0,
+    "receipts": {
+      "unique": 1860,
+      "statuses": {
+        "rejected": 6,
+        "invoked": 124,
+        "completed": 1728,
+        "accepted": 2
+      },
+      "errors": {
+        "no_native_slot_for_full_requested_quantity": 4,
+        "stale_state": 2
+      }
+    },
+    "game_process_count": 0,
+    "report": "docs/S4-INTEGRATION-VALIDATION-20261115.zh-CN.md"
+  },
+  "latest_progress": ".local/s4-integration-20261115/progress.json"
+}

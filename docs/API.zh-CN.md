@@ -1,4 +1,4 @@
-# APIbridge 0.10.0 调用约定
+# APIbridge 0.11.0 调用约定
 
 调用：`Bridge().call(operation, args)`。普通查询由游戏数据和原版可见内容生成，不调用视觉模型。返回外层 `request_id/session_id/operation/status/data`；`data` 可能带来源、版本、实际验证与进一步限制。
 
@@ -15,6 +15,8 @@
 0.9.0新增`machines.catalog/power.inspect/developer.production.prepare`并扩展`machines.inspect`。九类设备与原版槽位、供电、当前配方条件、控件和进度来源见[能源与基础生产API](PRODUCTION-API.zh-CN.md)。开发样本不进入普通任务；生产仍由原版按钮/持续处理/正常夜间周期执行。
 
 0.10.0新增`hoppers.inspect/open/configure/link/run/close`、`vending.inspect/open/collect`及独立`developer.automation.prepare`。参数见[自动转运与售卖API](AUTOMATION-API.zh-CN.md)。扩展机器目录为十一类；目录不等于全部设备变体、配方或升级通过。机内销售余额和已取款分开，普通任务允许hoppers/vending，开发准备独立隔离。
+
+0.11.0 新增 machines.controls/control、chemistry.recipes/select_recipe、植物分析仪 tools.read/close(kind=plant) 与 trade.order_deliver；修复机器 radio/tabs 可达性、嵌套槽位及控制台数字序列化。目录扩至 24 类，代表范围见 [S4c–S4f 报告](S4CF-VALIDATION-20261113.zh-CN.md)，参数见 [领域 API](S4C-API.zh-CN.md)。
 
 ## 查询与正常动作
 
@@ -33,7 +35,7 @@
 | showcase.inspect | 无 | 实时展示柜商品、空柜状态、当前实际显示的顾客信息及原版吸客模型 |
 | showcase.move | item_id、action=stock/replenish/withdraw，可选 count、pose、token、撤回 container_id | 上架、补货、撤回，复用原版移动与数量核验；操作时打开相关窗口 |
 | shop.ledger.start / shop.ledger | 无 | 本会话账本起点/当前核对；接口实际成交、官方正常睡眠周期现金变化和未解释差额 |
-| machines.catalog | 无 | 十一类设备和原版驱动方式；不等同全部配方通过 |
+| machines.catalog | 无 | 24 类设备和原版驱动方式；不等同全部配方通过 |
 | machines.inspect | item_id，可选 item_token | 自有机器持续库存及原版槽位、普通提示、当前供电/配方条件；可见控件及状态，不自动打开窗口 |
 | power.inspect | item_id，可选 item_token | 普通显示电量、转换器开关/费率/当前服务条件；阵列原版邻接 |
 | water.inspect | item_id，可选 item_token | 已实际对该物品使用水质扫描仪且面板仍打开时，刷新并读取原版检测内容 |

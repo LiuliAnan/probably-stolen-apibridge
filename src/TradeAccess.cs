@@ -188,6 +188,32 @@ namespace APIbridge
                 ["native_callback"] = wholesale ? "OnWholesaleClick" : buy ? "OnBuyAllClick_single_staged_item" : "OnSellAllClick_single_staged_item" };
             transactions.Add((JObject)result.DeepClone()); return result;
         }
+        internal JObject DeliverOrder(JObject args)
+        {
+            Check(args);
+            var client = Client; var store = PlayerStore.Instance;
+            if (client.clientIntent != StoreClient.ClientIntent.GUNSMITH || client.gunOrderData == null)
+                throw new InvalidOperationException("current_gunsmith_order_required");
+            var item = items.Resolve((string)args["item_id"], (string)args["item_token"]);
+            if (GunOrderData.ResolveOrderGun() != item || !client.gunOrderData.IsAccepted())
+                throw new InvalidOperationException("requested_counter_gun_must_meet_displayed_order");
+            var button = ReadyButton("primaryButton");
+            // This is the exact value rendered by BuildGunOrder's visible reward footer.
+            int reward = client.gunOrderData.GetTotalReward(item);
+            if ((int?)args["expected_reward"] != reward) throw new InvalidOperationException("expected_reward_required_or_quote_changed");
+            var before = new JObject { ["item_id"] = items.Identity(item), ["count"] = item.unitCount, ["label"] = items.Find(item)["label"].DeepClone() };
+            var texts = Capture()["negotiation_texts"].DeepClone();
+            int cash = store.GetCash(); string customer = ClientId;
+            OperationBoundary.Touch(); button.button.onClick.Invoke();
+            bool verified = store.GetCash() == cash + reward && (item as GameItemElement)?.IsDestroyed() == true;
+            var result = new JObject { ["status"] = verified ? "completed" : "outcome_unknown", ["verified"] = verified,
+                ["mode"] = "gun_order", ["customer_id"] = customer, ["price"] = reward,
+                ["cash_before"] = cash, ["cash_after"] = store.GetCash(), ["goods"] = new JArray(before),
+                ["displayed_order"] = texts, ["day"] = StoreStation.Instance.dayCounter,
+                ["delivery_completed"] = verified, ["customer_business_complete"] = client.isBusinessComplete,
+                ["native_callback"] = "current_primary_button_OnOfferAcceptClick", ["next"] = "observe_native_followup_or_customer_departure" };
+            transactions.Add((JObject)result.DeepClone()); return result;
+        }
         internal JObject Control(JObject args)
         {
             Check(args, false); var s = PlayerStore.Instance; string action = (string)args["action"];
