@@ -1,0 +1,23 @@
+{
+  "dll_sha256": "6C131335D2ADD7E054BBC459AC638E8653C2A3C51FF12052A2D491D7AAFADABA",
+  "manifest_sha256": "6566DA97252EDD18B2571729FC957E69E5A70367807AB9FB642E9660CBAF029A",
+  "zip_sha256": "18ce10617185f31bf162edf03c4180e7cc4b3c4edfe975aa4d9c04349b980cf8",
+  "save_fingerprints_equal": true,
+  "fingerprints": {
+    "209": "7dfea6c4eaa45e92efcd49882f56543c6398fb9e5cfd172265ec4f9b685cee80",
+    "210": "5b902684ecd30dac1b9f88191004e8ddba6169ae739483be0bb1f230c4119ccf",
+    "283": "382583c7898a8b5d1d3038855fafd9cb2f5aee028bc0f522b63366a91f034b5b",
+    "284": "a8c7e4f6f648ad38be2451872ca16b96a9d3b30fba18ea46d3d72a45e674d334",
+    "285": "65a66818285fdc8ebb052da297bbcb2e5bb0651246bbbf361c51555c77f959fd",
+    "286": "f665d776d1892cd504670a0e677f9a0077f3f91421fbe4995b3a6d1d897852d6",
+    "287": "f05b006c249812fa8f6b677c7ec058b57fa6c85e9b0848cc0d66c2e4f82bfb1b",
+    "288": "918f632e225f3e2e6853606e01de054c12faf78a0891a3f192ad40ea25ef3613",
+    "289": "f05b006c249812fa8f6b677c7ec058b57fa6c85e9b0848cc0d66c2e4f82bfb1b",
+    "290": "f5513431b209fd7e2ca39e83ff384e0bb6ea8bb258be0e20f9ced3953af27f5f"
+  },
+  "ready_after_quit": false,
+  "evidence_root": "D:\\CodexArtifacts\\APIbridge\\performance-20261117",
+  "runtime": "passed_performance_and_declared_read_only_boundaries",
+  "scan": "956 methods declared/detected none; seven future files notices retained",
+  "s6_business_validation": "not_completed"
+}

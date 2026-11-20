@@ -1,0 +1,51 @@
+{
+  "version": "0.14.0",
+  "date": "2026-11-16",
+  "game": "VERSION 100-REV13 / build26525552",
+  "s5_status": "complete_for_declared_REV13_representative_scope",
+  "report": "docs/S5-FINAL-VALIDATION-20261116.zh-CN.md",
+  "dll_sha256": "59B4511DAF18BD974DC15438419E652369C99E9C7AE656215868004C906207AC",
+  "manifest_sha256": "B8F4567E60136F89A2F405025B4B001A54B90DE8F9079D20B5552C898E9384DB",
+  "zip_sha256": "773607ED8BC29AEB47F11F630102790C14513AE170F7AD6D9B476A1087132AE9",
+  "python_tests": 90,
+  "real_RunMemory_assertions": 51,
+  "real_SaveAccess_with_native_stubs_assertions": 23,
+  "official_scan_methods": 903,
+  "official_scan_declared": "none",
+  "official_scan_detected": "none",
+  "future_2026_12_10_files_findings": 7,
+  "native_unknown": {
+    "request_id": "df205946e856431993b0320caf357aa9",
+    "fault_injected": true,
+    "dll_generated": true,
+    "reason": "previous_dispatch_without_receipt_no_replay",
+    "real_business_moves": 1,
+    "sqlite_reopens_blocked": 2,
+    "original_completed_receipt_restored": true,
+    "cold_recovery_move_dispatches": 0
+  },
+  "final_save": {
+    "slot": 288,
+    "day": 44,
+    "cash": 23994,
+    "items": 313,
+    "containers": 134,
+    "machines_compared": 24,
+    "fork_generations": 2,
+    "lineage": "3d58c7527e2c4e5d97996032ac76cf05",
+    "sha256": "918F632E225F3E2E6853606E01DE054C12FAF78A0891A3F192AD40EA25EF3613"
+  },
+  "protected_source_slots_unchanged": [209, 210, 283, 284, 285, 286, 287],
+  "new_damage_copy_289_exactly_restored": true,
+  "normal_quit_game_and_acceptance_processes": 0,
+  "final_language": "Simplified Chinese",
+  "final_speed_all_one_instant_text_false": true,
+  "historical_evidence_versions": {
+    "representative_15_cell_effect_matrix": "0.12.0",
+    "first_explicit_fork_and_language_cancel": "0.13.0",
+    "strict_one_speed_trading_day_and_F11_F10": "0.5.0"
+  },
+  "unverified_compatibility": ["actual Demo save native warning", "native corrupt repair UI; current bridge rejects before it", "REV14", "2026-12-10 files migration"],
+  "cross_run_automatic_migration": "unsupported; rebind/resume rejected",
+  "commit_push_workshop": false
+}

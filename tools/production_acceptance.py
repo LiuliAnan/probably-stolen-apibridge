@@ -98,18 +98,7 @@ class ProductionRun(ToolRun):
         self.action('bedroll')
         self.until(lambda:any(a['label']=='结束营业' for a in self.query('actions')),30)
         business=self.call('business.inspect');self.write(name+'-closing.json',business)
-        if power is not None:
-            row=next(r for r in business['night_services']['rows'] if r['service_id']=='POWER_SERVICE')
-            if row['selected'] != power:
-                assert row['can_toggle'];self.current_action(lambda d:{'action_id':row['toggle_action_id']})
-        wanted={'INSURANCE_SERVICE':True}
-        if converter is not None:wanted['CURRENT_CONVERTER_SERVICE']=converter
-        for service,value in wanted.items():
-            row=next(r for r in self.call('business.inspect')['night_services']['rows'] if r['service_id']==service)
-            if row['selected']!=value:
-                assert row['can_toggle'];self.current_action(lambda d:{'action_id':row['toggle_action_id']})
-        selected=self.call('business.inspect')
-        assert all(next(r for r in selected['night_services']['rows'] if r['service_id']==service)['selected']==value for service,value in wanted.items())
+        selected=self.configure_night_services(power,converter)
         import re
         cost=sum(int(re.search(r'\d+',r['displayed_texts'][-1]).group()) for r in selected['night_services']['rows'] if r['selected'])
         assert self.query('finance')['cash']>=cost, 'Selected native nightly services are unaffordable'
@@ -123,6 +112,46 @@ class ProductionRun(ToolRun):
         # Keep the actual current slot explicitly named before any further development fixture.
         self.call('developer.test.checkpoint')
         result=self.snapshot(name);print('night',name,'day',day+1,flush=True);return result
+
+    def configure_night_services(self, power=None, converter=None, cleaning=None):
+        """Use current native rows; free power may remove only the power row.
+
+        A missing row never authorizes disabling power or omitting insurance.
+        This configures the UI only; the caller still checks affordability before sleep.
+        """
+        wanted={'INSURANCE_SERVICE':True}
+        if power is not None:wanted['POWER_SERVICE']=power
+        if converter is not None:wanted['CURRENT_CONVERTER_SERVICE']=converter
+        if cleaning is not None:wanted['JANITORIAL_SERVICE']=cleaning
+
+        def observe(business, service, value):
+            panel=business['night_services']
+            if not panel['available']:raise RuntimeError('native_night_services_not_open')
+            rows=[row for row in panel['rows'] if row['service_id']==service]
+            if len(rows)>1:raise RuntimeError('ambiguous_native_night_service:'+service)
+            if rows:return rows[0]
+            if service=='POWER_SERVICE' and value is True:
+                source=self.progress()['samples']['powerblock']
+                if self.call('power.inspect',{'item_id':source})['store_power_on'] is True:return None
+            raise RuntimeError('requested_native_night_service_missing:'+service)
+
+        initial=self.call('business.inspect')
+        # Validate every requirement before making any reversible UI changes.
+        for service,value in wanted.items():
+            row=observe(initial,service,value)
+            if row is not None and row['selected']!=value and not row['can_toggle']:
+                raise RuntimeError('native_night_service_locked:'+service)
+        for service,value in wanted.items():
+            row=observe(self.call('business.inspect'),service,value)
+            if row is not None and row['selected']!=value:
+                if not row['can_toggle']:raise RuntimeError('native_night_service_locked:'+service)
+                self.current_action(lambda d:{'action_id':row['toggle_action_id']})
+        selected=self.call('business.inspect')
+        for service,value in wanted.items():
+            row=observe(selected,service,value)
+            if row is not None and row['selected']!=value:
+                raise RuntimeError('native_night_service_not_selected:'+service)
+        return selected
 
     def press_small(self):
         def select(d):

@@ -214,15 +214,7 @@ class ManufacturingRun(AutomationRun):
         self.until(lambda: any(a['id'].startswith('bedroll:') for a in self.query('actions')), 45)
         self.action('bedroll')
         self.until(lambda: any(a['label'] == '结束营业' for a in self.query('actions')), 40)
-        wanted = {'INSURANCE_SERVICE': True, 'POWER_SERVICE': power}
-        if converter is not None:
-            wanted['CURRENT_CONVERTER_SERVICE'] = converter
-        for service, value in wanted.items():
-            row = next(r for r in self.call('business.inspect')['night_services']['rows'] if r['service_id'] == service)
-            if row['selected'] != value:
-                assert row['can_toggle'], row
-                self.current_action(lambda d: {'action_id': row['toggle_action_id']})
-        services = self.call('business.inspect')['night_services']
+        services = self.configure_night_services(power=power, converter=converter, cleaning=True)['night_services']
         self.write(name + '-services.json', services)
         insurance = next(r for r in services['rows'] if r['service_id'] == 'INSURANCE_SERVICE')
         assert insurance['selected'], insurance

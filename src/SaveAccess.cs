@@ -88,6 +88,22 @@ namespace APIbridge
             return new JObject { ["open"] = DialogOpen, ["slot_id"] = ExpectedSlot,
                 ["title"] = f?.dialogTitle?.text, ["text"] = f?.dialogText?.text };
         }
+        internal JObject Inspect()
+        {
+            RequireMenu();
+            return new JObject { ["load_menu_open"] = LoadGameUI.IsOpen, ["dialog"] = Dialog() };
+        }
+        internal JObject PollLoad(bool ready)
+        {
+            // The native confirm action may open another warning (demo, then locale).
+            // Surface every dialog and wait for another explicit confirm/cancel.
+            if (DialogOpen) return new JObject { ["status"] = "awaiting_confirmation", ["slot_id"] = ExpectedSlot, ["dialog"] = Dialog() };
+            if (!ready) return null;
+            int actual = PlayerStore.Instance.saveSlotId;
+            return new JObject { ["status"] = actual == ExpectedSlot ? "completed" : "outcome_unknown",
+                ["requested_slot"] = ExpectedSlot, ["actual_slot"] = actual,
+                ["run_id"] = PlayerStore.Instance.runID, ["verified"] = actual == ExpectedSlot };
+        }
         internal void Confirm(bool accept)
         {
             RequireMenu();

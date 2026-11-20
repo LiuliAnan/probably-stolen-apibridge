@@ -1,0 +1,62 @@
+{
+  "version": "0.17.4",
+  "validation_date": "2026-11-20",
+  "game": "Probably Stolen 100-REV13",
+  "game_sha256": "725CB999D019DFF1FF31BED353C7F9BB8D81A7605A15DE1F80F5A3A6CF7B1D05",
+  "dll_sha256": "16E710D76746FF60B444900906733312BE1CDF50AD145278657BC2D5291FE5D1",
+  "manifest_sha256": "6DA0EDD08EE1E03EF5102ADE4BD7B5BD348191A3AF7F8B5702F3A898AF0C99C8",
+  "zip_sha256": "B0F558E05CE6754BEB6281AF405B17CF7C9FD15EBD6C2BF15903A2BFF62DE48A",
+  "scope": "P2 UI discovery optimization and focused regressions, not full P3",
+  "official_scan": {
+    "methods": 1093,
+    "declared": "none",
+    "detected": "none"
+  },
+  "offline_tests": {
+    "python": 104,
+    "managed_assertions": 185
+  },
+  "benchmark": {
+    "inventory_items": 313,
+    "containers": 134,
+    "seconds_per_round": 30,
+    "rounds": 3,
+    "baseline_version": "0.17.3 instrumented",
+    "baseline_full_p95_ms": [
+      117.93,
+      118.02,
+      118.22
+    ],
+    "candidate_full_p95_ms": [
+      67.48,
+      65.26,
+      66.19
+    ],
+    "reduction_pct": 43.9,
+    "baseline_frames_over_50_ms": [
+      49,
+      49,
+      49
+    ],
+    "candidate_frames_over_50_ms": [
+      19,
+      20,
+      22
+    ],
+    "baseline_full_captures": [
+      49,
+      49,
+      49
+    ],
+    "candidate_full_captures": [
+      53,
+      54,
+      53
+    ],
+    "same_capture_comparisons": 20,
+    "type_groups": 11,
+    "light_queries_full_captures": 0
+  },
+  "existing_save_hashes_unchanged": 98,
+  "speed_configuration_byte_identical": true
+}

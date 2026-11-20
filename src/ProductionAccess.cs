@@ -81,6 +81,8 @@ namespace APIbridge
             if (!item.IsTag(PowerHelper.POWER_SOURCE_ITEM_TAG) && item.identifier != "powerblock")
                 throw new InvalidOperationException("not_power_source_or_powerblock");
             var result = PowerItem(item); result["store_power_on"] = PlayerStore.Instance.isPowerOn;
+            result["blackout_event_active"] = StoreStation.Instance.storeEventManager.IsBlackoutEventActive();
+            result["blackout_affects_player"] = StoreStation.Instance.storeEventManager.IsPlayerAffectedByBlackout();
             if (item.identifier == "powerblock")
             {
                 var known = new HashSet<GameItem>(items.StoredItems.Select(p => p.Key));

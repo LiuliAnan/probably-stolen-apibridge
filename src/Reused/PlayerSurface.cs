@@ -34,8 +34,29 @@ namespace APIbridge
         internal LayoutAccess Layout { get { return layout ?? (layout = new LayoutAccess(inventorySurface)); } }
         private RetailAccess retail;
         internal RetailAccess Retail { get { return retail ?? (retail = new RetailAccess(inventorySurface, Trade)); } }
+        internal void RestoreMemory(RunMemory memory)
+        {
+            if (memory.Error != null) return;
+            try
+            {
+                Workbench.Knowledge.Restore((JArray)memory.Data["knowledge"]);
+                Trade.Restore((JArray)memory.Data["transactions"]);
+                Retail.Restore(memory.Data["ledger"] as JObject);
+            }
+            catch (Exception ex) { memory.Block(ex); }
+        }
+        internal void ExportMemory(JObject data)
+        {
+            if (workbench != null) data["knowledge"] = Workbench.Knowledge.Export();
+            if (trade != null) data["transactions"] = Trade.Export();
+            if (retail != null) data["ledger"] = Retail.Export();
+        }
+        internal JObject Identities(JObject args) { return inventorySurface.Identities(args); }
+        internal Func<JObject> RecoverOpenUI() { return ShopPresentationAccess.Recover(inventorySurface); }
         private NetworkAccess network;
         internal NetworkAccess Network { get { return network ?? (network = new NetworkAccess(inventorySurface)); } }
+        private MarketplaceAccess marketplace;
+        internal MarketplaceAccess Marketplace { get { return marketplace ?? (marketplace = new MarketplaceAccess(inventorySurface)); } }
         private AfterhoursAccess afterhours;
         internal AfterhoursAccess Afterhours { get { return afterhours ?? (afterhours = new AfterhoursAccess(inventorySurface, Reachable)); } }
         internal JObject Effect { get { return lastEffect ?? windows.Effect; } }
@@ -52,10 +73,13 @@ namespace APIbridge
 
         internal JObject Capture()
         {
+            using var timing = PerformanceMetrics.Measure("capture");
+            using var capture = new UiCapture();
+            var uiTiming = PerformanceMetrics.Measure("surface_ui");
             targets.Clear();
             var texts = new JArray(); var actions = new JArray(); var items = new JArray();
             var store = PlayerStore.Instance;
-            foreach (var text in UnityEngine.Object.FindObjectsOfType<TMP_Text>().OrderBy(t => t.GetInstanceID()))
+            foreach (var text in capture.Texts)
             {
                 if (!Visible(text) || text.color.a < 0.02f) continue;
                 string rendered = Rendered(text);
@@ -65,7 +89,7 @@ namespace APIbridge
             bool blocked = Interactable.isPaused || store.cinematicMode || store.lockAllFlag > 0;
             // Native modal/tutorial buttons stay usable while world input is paused/locked.
             {
-                foreach (var button in UnityEngine.Object.FindObjectsOfType<Button>().OrderBy(b => b.GetInstanceID()))
+                foreach (var button in capture.Discovery.Buttons)
                 {
                     if (!Visible(button) || !button.IsInteractable() || !Reachable(button)) continue;
                     var choice = button.GetComponentInParent<DialogChoiceBubble>();
@@ -75,7 +99,7 @@ namespace APIbridge
                         button.onClick.Invoke(); return true;
                     });
                 }
-                foreach (var input in UnityEngine.Object.FindObjectsOfType<TMP_InputField>().OrderBy(i => i.GetInstanceID()))
+                foreach (var input in capture.Discovery.TmpInputs)
                 {
                     if (!Visible(input) || !input.IsInteractable() || input.readOnly || !Reachable(input)) continue;
                     Add(actions, "input", input, Label(input), "text", value => {
@@ -83,7 +107,7 @@ namespace APIbridge
                         input.text = value; input.onEndEdit.Invoke(input.text); return true;
                     });
                 }
-                foreach (var input in UnityEngine.Object.FindObjectsOfType<InputField>().OrderBy(i => i.GetInstanceID()))
+                foreach (var input in capture.Discovery.LegacyInputs)
                 {
                     if (!Visible(input) || !input.IsInteractable() || input.readOnly || !Reachable(input)) continue;
                     Add(actions, "legacy_input", input, Label(input), "text", value => {
@@ -91,7 +115,7 @@ namespace APIbridge
                         input.text = value; input.onEndEdit.Invoke(input.text); return true;
                     });
                 }
-                foreach (var slider in UnityEngine.Object.FindObjectsOfType<Slider>().OrderBy(s => s.GetInstanceID()))
+                foreach (var slider in capture.Discovery.Sliders)
                 {
                     if (!Visible(slider) || !slider.IsInteractable() || !Reachable(slider)) continue;
                     string range = String.Format(CultureInfo.InvariantCulture, " [数值 {0}，范围 {1}..{2}]", slider.value, slider.minValue, slider.maxValue);
@@ -103,7 +127,7 @@ namespace APIbridge
                         slider.value = number; return true;
                     });
                 }
-                foreach (var toggle in UnityEngine.Object.FindObjectsOfType<Toggle>().OrderBy(t => t.GetInstanceID()))
+                foreach (var toggle in capture.Discovery.Toggles)
                 {
                     if (!Visible(toggle) || !toggle.IsInteractable() || !Reachable(toggle)) continue;
                     Add(actions, "toggle", toggle, Label(toggle) + (toggle.isOn ? " [已勾选]" : " [未勾选]"), "click", _ => {
@@ -111,9 +135,14 @@ namespace APIbridge
                         toggle.isOn = !toggle.isOn; return true;
                     });
                 }
-                foreach (var node in UnityEngine.Object.FindObjectsOfType<TreeNodeRender>().OrderBy(n => n.GetInstanceID()))
+                foreach (var node in capture.Nodes)
                 {
-                    if (!Visible(node) || !Reachable(node)) continue;
+                    // Decorative Pixel nodes have no callable action; do not raycast every sprite/text child.
+                    bool actionable = (node.element is GameItemElement gi && gi.handler == node) ||
+                        node.element is MachineryButton || node.element is MachineryTabs ||
+                        (node.element is RichTextElement && node.eventHandler != null &&
+                         node.eventHandler.mouseClickFunc != null && node.eventHandler.mouseClickFunc.Count > 0);
+                    if (!actionable || !Visible(node) || !Reachable(node)) continue;
                     var machineButton = node.element as MachineryButton;
                     if (machineButton != null && !machineButton.isDisabled && !machineButton.isHidden && !machineButton.requiresHold)
                         Add(actions, "machine_button", node, machineButton.text + " " + machineButton.description, "click", _ => {
@@ -188,13 +217,13 @@ namespace APIbridge
                 // World controls use Interactable.HandleClick, preserving original availability/hold checks.
                 if (!blocked)
                 {
-                foreach (var phone in UnityEngine.Object.FindObjectsOfType<StorePhoneObject>())
+                foreach (var phone in capture.Discovery.Phones)
                     AddWorld(actions, phone, "打开/关闭电话", "phone");
                 if (store.isVendingMachineUnlocked && StoreVendingMachine.Instance != null)
                     AddWorld(actions, StoreVendingMachine.Instance, "打开自动售货机", "vending_machine");
                 if (store.isVendingFountainUnlocked && StoreVendingFountain.Instance != null)
                     AddWorld(actions, StoreVendingFountain.Instance, "打开自动售水机", "vending_fountain");
-                foreach (var newspaper in UnityEngine.Object.FindObjectsOfType<NewsPaper>())
+                foreach (var newspaper in capture.Discovery.Newspapers)
                 {
                     // NewsPaper has its own OnClick path and need not have an Interactable component.
                     if (!NewspaperReady(newspaper)) continue;
@@ -208,7 +237,7 @@ namespace APIbridge
                         if (BusyForHints()) return false;
                         StoreUIManager.Instance.ToggleControlHintOverlay(); return true;
                     });
-                foreach (var bell in UnityEngine.Object.FindObjectsOfType<StoreBell>())
+                foreach (var bell in capture.Discovery.Bells)
                 {
                     bool canBell = store.lockNextBellFlag <= 0 && (int)store.storeState == 1 &&
                         (!store.IsClientPresent() || store.IsClientDimissable());
@@ -219,7 +248,7 @@ namespace APIbridge
                     (((int)store.storeState == 2 && store.CanStartDay()) || ((int)store.storeState == 1 && store.CanEndDay()));
                 if (canShutter && shutter != null) AddWorld(actions, shutter, "卷帘门", "shutter");
                 if ((int)store.storeState == 0)
-                    foreach (var bedroll in UnityEngine.Object.FindObjectsOfType<StoreBedroll>())
+                    foreach (var bedroll in capture.Discovery.Bedrolls)
                         if (bedroll.IsTooltipEnabled()) AddWorld(actions, bedroll, "睡觉：打开每日结算", "bedroll");
                 if (StoreClientMono.Instance != null && store.lockClientClickFlag <= 0 && !StoreClientMono.Instance.IsMoving())
                     AddWorld(actions, StoreClientMono.Instance, "当前顾客", "client");
@@ -231,18 +260,22 @@ namespace APIbridge
                         dialog.OnAdvancePressed(); return true;
                     });
             }
+            uiTiming.Dispose();
+            using var tailTiming = PerformanceMetrics.Measure("capture_tail");
             var windowState = windows.Capture((kind, owner, label, input, callback) => Add(actions, kind, owner, label, input, callback));
             var inventoryState = inventorySurface.Capture(windows, windowState, texts, actions);
-            Trade.ObserveSpeech();
+            using (PerformanceMetrics.Measure("trade_speech")) Trade.ObserveSpeech();
             inventorySurface.ValidateInspection(lastInspection);
             if (observeEffect != null) lastEffect = observeEffect();
+            JObject tradeState;
+            using (PerformanceMetrics.Measure("trade_capture")) tradeState = Trade.Capture();
             return new JObject { ["ready"] = true, ["cash"] = store.playerCash,
                 ["day_text"] = StoreUIManager.Instance.storeCalendar != null ? Rendered(StoreUIManager.Instance.storeCalendar.dayTMP) : "",
                 ["store_state"] = (int)store.storeState, ["paused"] = Interactable.isPaused,
                 ["cinematic"] = store.cinematicMode, ["world_input_blocked"] = blocked,
                 ["texts"] = texts, ["actions"] = actions, ["items"] = inventoryState["items"], ["windows"] = windowState,
                 ["inventory"] = inventoryState, ["identity_scope"] = inventorySurface.Scope,
-                ["trade"] = Trade.Capture(), ["network"] = Network.Capture(), ["afterhours"] = Afterhours.Capture(),
+                ["trade"] = tradeState, ["network"] = Network.Capture(), ["afterhours"] = Afterhours.Capture(),
                 ["persistence"] = PersistenceSurface.Capture(store, StoreStation.Instance),
                 ["displayed_evidence"] = new JObject { ["source"] = "currently_rendered_text",
                     ["text_ids"] = new JArray(texts.OfType<JObject>().Select(t => t["id"].DeepClone())),
@@ -265,7 +298,7 @@ namespace APIbridge
             foreach (var destination in destinations)
             {
                 var window = destination.Item3;
-                if (window == null || !window.IsVisible() || node.FindParentWindow() == window || !GraphUtils.CanAccept(window, item)) continue;
+                if (window == null || !window.IsVisible() || node.FindParentWindow() == window) continue;
                 Add(actions, "item_to_" + destination.Item1, node, "将「" + item.GetDisplayName(true) + "」移到" +
                     destination.Item2 + "（value 填数量 1.." + item.unitCount + "）", "text", value => {
                         int count;
@@ -287,6 +320,7 @@ namespace APIbridge
                         var sourceBefore = InventoryLedger(sourceInventory, sourceWindow, identity);
                         var destBefore = InventoryLedger(destinationInventory, window, identity);
                         if (sourceBefore == null || destBefore == null) return false;
+                        OperationBoundary.Touch();
                         int moved = slot.TryAcceptOnce(count);
                         int remaining = count - moved;
                         lastEffect = new JObject { ["kind"] = "inventory_transfer", ["item_handle"] = "item:" + node.GetInstanceID(),
@@ -361,12 +395,15 @@ namespace APIbridge
         }
         private void Add(JArray actions, string kind, Component owner, string label, string input, Func<string, bool> callback)
         {
+            using var timing = UiCapture.Current != null ? PerformanceMetrics.Measure("ui_action_binding") : default;
             string id = kind + ":" + owner.GetInstanceID();
             targets[id] = new Target { Owner = owner, Invoke = callback };
             var point = ScreenPoint(owner);
             actions.Add(new JObject { ["id"] = id, ["target_handle"] = "visible_object:" + owner.GetInstanceID(),
                 ["label"] = label, ["input"] = input, ["screen_x"] = point.x / Math.Max(1, Screen.width),
                 ["screen_y"] = point.y / Math.Max(1, Screen.height) });
+            if (kind.StartsWith("item_to_", StringComparison.Ordinal))
+                actions[actions.Count - 1]["admission_checked"] = false;
         }
         internal bool Execute(string id, string value)
         {
@@ -375,11 +412,21 @@ namespace APIbridge
             HasDomainVerification = new[] { "window_close", "window_move", "window_focus", "panel_close", "panel_move", "item_open" }.Contains(kind) || kind.StartsWith("item_to_");
             Target target;
             if (id == null || !targets.TryGetValue(id, out target) || target.Owner == null || !Visible(target.Owner)) return false;
-            OperationBoundary.Touch();
+            // Transfer candidates perform all placement checks before marking their native mutation.
+            if (!kind.StartsWith("item_to_", StringComparison.Ordinal)) OperationBoundary.Touch();
             return target.Invoke(value);
         }
         internal static string Label(Component component)
         {
+            using var timing = UiCapture.Current != null ? PerformanceMetrics.Measure("ui_action_label") : default;
+            // Runtime-built icon has no persistent listener or text. Identify only
+            // this audited visible native control, never arbitrary object names.
+            var negotiation = NegociationUIManager.Instance;
+            if (component is Button && negotiation != null && negotiation.IsOpen)
+            {
+                var frame = (NegotiationTabletFrame)typeof(NegociationUIManager).GetField("frame", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).GetValue(negotiation);
+                if (frame != null && component == frame.bargainButton) return "打开/关闭议价";
+            }
             var parts = component.GetComponentsInChildren<TMP_Text>().Where(Visible).Select(Rendered).Where(s => s.Length > 0);
             string label = String.Join(" | ", parts);
             if (label.Length == 0 && component is Button button)
@@ -392,6 +439,7 @@ namespace APIbridge
         internal static string Rendered(TMP_Text text)
         {
             if (text == null) return "";
+            using var timing = UiCapture.Current != null ? PerformanceMetrics.Measure("ui_text_render") : default;
             // Typewriter animations can hide vertices without changing TMP's full source text.
             // Wait for the real renderer rather than forcing a mesh update or exposing the unrevealed line.
             var typewriter = text.GetComponentInParent<Febucci.UI.Core.TypewriterCore>();
@@ -409,16 +457,19 @@ namespace APIbridge
         }
         internal static bool Visible(Component component)
         {
+            if (component == null) return false;
+            bool value;
+            var capture = UiCapture.Current;
+            if (capture != null && capture.Visibility.TryGetValue(component, out value)) return value;
+            using (capture != null ? PerformanceMetrics.Measure("ui_visibility") : default) value = VisibleNow(component);
+            if (capture != null) capture.Visibility[component] = value;
+            return value;
+        }
+        private static bool VisibleNow(Component component)
+        {
             if (component == null || !component.gameObject.activeInHierarchy) return false;
-            if (DeveloperAccess.IsDeveloper(component.transform)) return false;
             if (component is Behaviour behaviour && !behaviour.isActiveAndEnabled) return false;
-            for (var node = component.transform; node != null; node = node.parent)
-            {
-                string name = node.name.ToLowerInvariant();
-                if (name.Contains("debug") || name.Contains("quantum") || name.Contains("console") ||
-                    name.Contains("developer") || name.Contains("deepspaceautonomy")) return false;
-                foreach (var group in node.GetComponents<CanvasGroup>()) if (group.alpha < 0.02f) return false;
-            }
+            if (!HierarchyVisible(component.transform)) return false;
             var rect = VisualRect(component);
             if (rect != null)
             {
@@ -437,17 +488,45 @@ namespace APIbridge
             }
             return true;
         }
+        private static bool HierarchyVisible(Transform node)
+        {
+            if (node == null) return true;
+            var capture = UiCapture.Current;
+            bool value;
+            if (capture != null && capture.HierarchyVisibility.TryGetValue(node, out value)) return value;
+            string name = node.name;
+            value = !DeveloperAccess.IsDeveloperRoot(node) &&
+                name.IndexOf("debug", StringComparison.OrdinalIgnoreCase) < 0 &&
+                name.IndexOf("quantum", StringComparison.OrdinalIgnoreCase) < 0 &&
+                name.IndexOf("console", StringComparison.OrdinalIgnoreCase) < 0 &&
+                name.IndexOf("developer", StringComparison.OrdinalIgnoreCase) < 0 &&
+                name.IndexOf("deepspaceautonomy", StringComparison.OrdinalIgnoreCase) < 0;
+            if (value) foreach (var group in node.GetComponents<CanvasGroup>()) if (group.alpha < 0.02f) { value = false; break; }
+            if (value) value = HierarchyVisible(node.parent);
+            if (capture != null) capture.HierarchyVisibility[node] = value;
+            return value;
+        }
         internal bool Reachable(Component component)
         {
+            using var timing = UiCapture.Current != null ? PerformanceMetrics.Measure("ui_reachability") : default;
             if (EventSystem.current == null) return false;
             var point = ScreenPoint(component);
+            var hit = UiCapture.TopHit(point);
             hits.Clear();
-            EventSystem.current.RaycastAll(new PointerEventData(EventSystem.current) { position = point }, hits);
-            if (hits.Count == 0) return false;
-            var hit = hits[0].gameObject.transform;
-            return hit == component.transform || hit.IsChildOf(component.transform);
+            if (hit != null) hits.Add(new RaycastResult { gameObject = hit.gameObject });
+            return hit != null && (hit == component.transform || hit.IsChildOf(component.transform));
         }
+
         internal static Vector2 ScreenPoint(Component component)
+        {
+            Vector2 point;
+            var capture = UiCapture.Current;
+            if (capture != null && capture.Points.TryGetValue(component, out point)) return point;
+            point = ScreenPointNow(component);
+            if (capture != null) capture.Points[component] = point;
+            return point;
+        }
+        private static Vector2 ScreenPointNow(Component component)
         {
             if (component is StoreBedroll || component is StoreDoor)
             {
@@ -479,6 +558,15 @@ namespace APIbridge
             return Camera.main == null ? new Vector2(-1, -1) : (Vector2)Camera.main.WorldToScreenPoint(component.transform.position);
         }
         internal static RectTransform VisualRect(Component component)
+        {
+            RectTransform rect;
+            var capture = UiCapture.Current;
+            if (capture != null && capture.VisualRects.TryGetValue(component, out rect)) return rect;
+            rect = VisualRectNow(component);
+            if (capture != null) capture.VisualRects[component] = rect;
+            return rect;
+        }
+        private static RectTransform VisualRectNow(Component component)
         {
             // Pixel UI roots may be zero-sized positioning anchors; their inner node owns the visible rectangle.
             var node = component as TreeNodeRender;

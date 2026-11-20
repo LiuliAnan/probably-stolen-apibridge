@@ -1,0 +1,75 @@
+{
+  "version": "0.16.0",
+  "date": "2026-11-17",
+  "game": "VERSION 100-REV13 / build26525552",
+  "game_sha256": "725CB999D019DFF1FF31BED353C7F9BB8D81A7605A15DE1F80F5A3A6CF7B1D05",
+  "dll_sha256": "00BAE715B196D93B780B0F2F475E3BEAD807AE23C411FD6306F54F0A82297FB9",
+  "manifest_sha256": "918B7CDB40101FD35D6564151443736B07918C5CAAAF6F23F004F72FEA6F0462",
+  "zip_sha256": "DB8D54F0BD641C360F059E4741A21E34875ED646946111F90C26B855C7BAACE6",
+  "evidence_root": "D:\\CodexArtifacts\\APIbridge\\s6-completion-20261117",
+  "scan": {
+    "methods": 1036,
+    "declared": "none",
+    "detected": "none",
+    "future_files_notices": 7
+  },
+  "tests": {
+    "python": 97,
+    "persistence_codec": 51,
+    "save_access": 23,
+    "observation_comparison": 40,
+    "appraisal_evidence": 12,
+    "native_expense_final": 37
+  },
+  "checkpoint": {
+    "slot_id": 291,
+    "day": 8,
+    "cash": 22199,
+    "stored_items": 70,
+    "stored_containers": 20,
+    "mortgage_weeks_remaining": 11
+  },
+  "ledger": {
+    "opening_cash": 8474,
+    "actual_cash": 22199,
+    "expected_cash": 24020,
+    "unexplained_cash_delta": -1821,
+    "cash_reconciled": false,
+    "historical_backfill": false
+  },
+  "excluded": [
+    "S7 comprehensive tests",
+    "performance optimization",
+    "natural Georgio return timing",
+    "natural 100% promotion trigger",
+    "all health and law enforcement branches",
+    "real Demo/repair",
+    "REV14",
+    "2026-12-10 compatibility"
+  ],
+  "scope": "S6d/e declared representative scenarios and incremental S5; report records build attribution",
+  "protected_slots": [
+    209,
+    210,
+    283,
+    284,
+    285,
+    286,
+    287,
+    288,
+    289,
+    290
+  ],
+  "installed_matches_package": true,
+  "game_process_count": 0,
+  "protected_hashes_verified_after_exit": true,
+  "s5_incremental_completed_tasks": 6,
+  "validation_logs": [
+    "final-fixed-python-tests.log",
+    "final-native-expenses.log",
+    "final-codec.log",
+    "final-save-access.log",
+    "final-observation-comparison.log",
+    "final-appraisal-evidence.log"
+  ]
+}

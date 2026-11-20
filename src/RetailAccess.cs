@@ -18,6 +18,38 @@ namespace APIbridge
         private readonly List<JObject> cycles = new List<JObject>();
         private readonly List<JObject> networkPayments = new List<JObject>();
         private readonly List<JObject> vendingCollections = new List<JObject>();
+        internal JToken Export()
+        {
+            if (ledgerId == null) return JValue.CreateNull();
+            return new JObject { ["ledger_id"] = ledgerId, ["opening_cash"] = openingCash, ["opening_day"] = openingDay,
+                ["first_transaction"] = firstTransaction, ["night_before"] = nightBefore, ["cycle_before"] = cycleBefore,
+                ["services"] = new JArray(services.Select(t => t.DeepClone())), ["cycles"] = new JArray(cycles.Select(t => t.DeepClone())),
+                ["network_payments"] = new JArray(networkPayments.Select(t => t.DeepClone())),
+                ["vending_collections"] = new JArray(vendingCollections.Select(t => t.DeepClone())) };
+        }
+        internal void Restore(JObject data)
+        {
+            if (data == null) return;
+            RunMemory.Fields(data, "ledger_id", "opening_cash", "opening_day", "first_transaction", "night_before", "cycle_before",
+                "services", "cycles", "network_payments", "vending_collections");
+            Guid id;
+            if (!Guid.TryParseExact((string)data["ledger_id"], "N", out id) ||
+                data["opening_cash"].Type != JTokenType.Integer || data["opening_day"].Type != JTokenType.Integer ||
+                data["first_transaction"].Type != JTokenType.Integer || (int)data["first_transaction"] < 0 ||
+                (int)data["first_transaction"] > trade.Transactions.Count)
+                throw new InvalidOperationException("invalid_saved_ledger_header_preserve_original");
+            ledgerId = (string)data["ledger_id"]; openingCash = (int)data["opening_cash"]; openingDay = (int)data["opening_day"];
+            firstTransaction = (int)data["first_transaction"]; nightBefore = (int?)data["night_before"]; cycleBefore = (int?)data["cycle_before"];
+            foreach (var pair in new[] { Tuple.Create("services", services), Tuple.Create("cycles", cycles),
+                Tuple.Create("network_payments", networkPayments), Tuple.Create("vending_collections", vendingCollections) })
+            {
+                var rows = data[pair.Item1] as JArray;
+                string amount = pair.Item1 == "network_payments" ? "cash_spent" : pair.Item1 == "vending_collections" ? "collected" : "delta";
+                if (rows == null || rows.Any(t => !(t is JObject) || t[amount]?.Type != JTokenType.Integer))
+                    throw new InvalidOperationException("invalid_saved_ledger_rows_preserve_original");
+                pair.Item2.Clear(); pair.Item2.AddRange(rows.Select(t => (JObject)t.DeepClone()));
+            }
+        }
         internal Dictionary<GameItem, int> VendingBalances()
         { return items.StoredItems.Select(p => p.Key).Where(i => GeneralHelper.IsItemEffectivelyOwned(i) && (i.identifier == "vending_machine" || i.identifier == "vending_fountain")).ToDictionary(i => i, i => i.GetTagReadonly(VendingMachineHelper.VENDING_CASH).GetInt()); }
         internal void VendingCollected(Dictionary<GameItem, int> before)
@@ -64,14 +96,25 @@ namespace APIbridge
             var verified = transactions.Where(t => (bool)t["verified"]).ToArray();
             long sales = verified.Where(t => (string)t["mode"] == "sell" || (string)t["mode"] == "gun_order").Sum(t => (long)t["price"]);
             long purchases = verified.Where(t => (string)t["mode"] == "buy" || (string)t["mode"] == "wholesale").Sum(t => (long)t["price"]);
+            long marketplaceIncome = verified.Where(t => (string)t["mode"] == "marketplace_request").Sum(t => (long)t["price"]);
+            long appraisalFees = verified.Where(t => (string)t["mode"] == "appraisal").Sum(t => (long)t["price"]);
             long serviceDelta = services.Sum(t => (long)t["delta"]);
             long cycleDelta = cycles.Sum(t => (long)t["delta"]);
             long networkCost = networkPayments.Sum(t => (long)t["cash_spent"]);
             long vendingCash = vendingCollections.Sum(t => (long)t["collected"]);
-            long actual = PlayerStore.Instance.GetCash(), expected = openingCash + sales - purchases - networkCost + cycleDelta + vendingCash;
+            long converterCost = verified.Where(t => (string)t["mode"] == "daytime_converter_cost").Sum(t => (long)t["price"]);
+            long rentCost = verified.Where(t => (string)t["mode"] == "rent_payment").Sum(t => (long)t["price"]);
+            long mortgageCost = verified.Where(t => (string)t["mode"] == "mortgage_down_payment" || (string)t["mode"] == "mortgage_payment").Sum(t => (long)t["price"]);
+            long storyLoanDelta = -verified.Where(t => (string)t["mode"] == "georgio_loan_given" || (string)t["mode"] == "georgio_loan_repaid").Sum(t => (long)t["price"]);
+            long promotionCost = verified.Where(t => (string)t["mode"] == "appraisal_promotion_cost").Sum(t => (long)t["price"]);
+            long inspectionFine = verified.Where(t => (string)t["mode"] == "inspection_fine").Sum(t => (long)t["price"]);
+            long actual = PlayerStore.Instance.GetCash(), expected = openingCash + sales + marketplaceIncome + appraisalFees - purchases - networkCost + cycleDelta + vendingCash - converterCost - rentCost - mortgageCost + storyLoanDelta - promotionCost - inspectionFine;
             return new JObject { ["available"] = true, ["ledger_id"] = ledgerId, ["opening_day"] = openingDay,
                 ["current_day"] = StoreStation.Instance.dayCounter, ["opening_cash"] = openingCash, ["actual_cash"] = actual,
                 ["sales_income"] = sales, ["purchases_cost"] = purchases, ["nightly_services_delta"] = serviceDelta,
+                ["appraisal_fees_income"] = appraisalFees, ["marketplace_income"] = marketplaceIncome,
+                ["daytime_converter_cost"] = converterCost, ["rent_cost"] = rentCost, ["mortgage_cost"] = mortgageCost,
+                ["georgio_loan_cash_delta"] = storyLoanDelta, ["appraisal_promotion_cost"] = promotionCost, ["inspection_fine_cost"] = inspectionFine,
                 ["network_cash_cost"] = networkCost, ["network_payments"] = new JArray(networkPayments.Select(p => p.DeepClone())),
                 ["vending_collected_income"] = vendingCash, ["vending_collections"] = new JArray(vendingCollections.Select(p => p.DeepClone())),
                 ["vending_uncollected"] = new JArray(VendingBalances().Select(p => new JObject { ["item_id"] = items.Identity(p.Key), ["machine_kind"] = p.Key.identifier, ["cash_stored"] = p.Value })),
@@ -80,7 +123,8 @@ namespace APIbridge
                 ["cash_reconciled"] = actual == expected && cycleBefore == null && nightBefore == null && transactions.All(t => (bool)t["verified"]),
                 ["transactions"] = new JArray(transactions), ["nightly_services"] = new JArray(services.Select(t => t.DeepClone())),
                 ["nightly_cycles"] = new JArray(cycles.Select(t => t.DeepClone())),
-                ["scope"] = "this_session_verified_trades_network_native_vending_collections_plus_official_sleep_cycle_cash_delta; services_are_subset_not_added_twice; stored_vending_cash_is_not_wallet_income; fee_categories_require_native_report; other_changes_unexplained",
+                ["persistence"] = "native_per_run_ModData_next_native_save", ["disk_commit_verified"] = false,
+                ["scope"] = "this_ledger_verified_bridge_trades_marketplace_network_native_vending_collections_observed_converter_rent_mortgage_and_current_story_settlements_inspection_fines_plus_official_sleep_cycle_cash_delta; services_are_subset_not_added_twice; stored_vending_cash_is_not_wallet_income; native_cash_requires_exact_amount_verification_no_historical_backfill; other_changes_unexplained",
                 ["manual_or_autonomous_transactions"] = "not_inferred_from_cash_difference" };
         }
         internal JObject Inspect()

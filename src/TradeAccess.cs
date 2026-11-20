@@ -6,16 +6,31 @@ using System.Reflection;
 using Newtonsoft.Json.Linq;
 using TMPro;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace APIbridge
 {
     // REV12 negotiation UI adapter. Fixed fields only; settlement always uses original UI callbacks.
-    internal sealed class TradeAccess
+    internal sealed partial class TradeAccess
     {
         private readonly ItemSurface items;
         private readonly WorkbenchAccess workbench;
         private readonly List<JObject> transactions = new List<JObject>();
+        private int restoredTransactions;
+        private string appraisalQuoteId;
+        private JObject appraisalQuote;
+        private GameItemElement appraisalItem;
+        private Button appraisalButton;
         internal IReadOnlyList<JObject> Transactions { get { return transactions; } }
+        internal JArray Export() { return new JArray(transactions.Select(t => t.DeepClone())); }
+        internal void RecordNativeExpense(JObject expense) { transactions.Add((JObject)expense.DeepClone()); }
+        internal void Restore(JArray rows)
+        {
+            if (rows.Count > 2048 || rows.Any(t => !(t is JObject) || t["verified"]?.Type != JTokenType.Boolean ||
+                t["mode"]?.Type != JTokenType.String || t["price"]?.Type != JTokenType.Integer))
+                throw new InvalidOperationException("invalid_saved_transaction_history_preserve_original");
+            transactions.Clear(); transactions.AddRange(rows.Select(t => (JObject)t.DeepClone())); restoredTransactions = transactions.Count;
+        }
         private readonly Dictionary<string, List<string>> customerSpeech = new Dictionary<string, List<string>>();
         internal void ObserveSpeech()
         {
@@ -70,7 +85,8 @@ namespace APIbridge
                     var row = new JObject { ["item_id"] = items.Identity(item), ["label"] = visible["label"].DeepClone(),
                         ["count"] = item.unitCount, ["side"] = back ? "back" : "front", ["owned"] = owned,
                         ["item_token"] = visible["observation"]["token"].DeepClone() };
-                    if (back && c != null && UI != null && UI.IsOpen)
+                    if (back && c != null && UI != null && UI.IsOpen &&
+                        (c.clientIntent == StoreClient.ClientIntent.BUY || c.clientIntent == StoreClient.ClientIntent.SELL || c.clientIntent == StoreClient.ClientIntent.SELLNBUY))
                     {
                         string refusal = owned ? UI.GetNotBuyingReason(item) : null;
                         row["offer"] = string.IsNullOrEmpty(refusal) ? new JValue(UI.GetFinalOfferValue(item)) : JValue.CreateNull();
@@ -214,6 +230,126 @@ namespace APIbridge
                 ["native_callback"] = "current_primary_button_OnOfferAcceptClick", ["next"] = "observe_native_followup_or_customer_departure" };
             transactions.Add((JObject)result.DeepClone()); return result;
         }
+        private GameItemElement AppraisalTarget(JObject args)
+        {
+            Check(args, true, false);
+            if (Client.clientIntent != StoreClient.ClientIntent.APPRAISAL_SERVICE || !PlayerStore.Instance.isAppraisalIntroduced)
+                throw new InvalidOperationException("current_appraisal_customer_required");
+            var item = items.Resolve((string)args["item_id"], (string)args["item_token"]) as GameItemElement;
+            var ui = InspectionUIManager.Instance;
+            if (item == null || GeneralHelper.IsItemOwned(item) ||
+                (item.parentInventory != EmporiumEntry.Instance.frontInvinvElement && item.parentInventory != EmporiumEntry.Instance.backInvinvElement) ||
+                ui == null || ui.panel == null || !ui.panel.activeInHierarchy || ui.currentInspectingItem != item ||
+                ui.appraisalPanel == null || !ui.appraisalPanel.activeInHierarchy ||
+                (bool?)workbench.Inspection.Read(item)["available"] != true)
+                throw new InvalidOperationException("use_actual_magnifier_on_current_customer_appraisal_item_first");
+            return item;
+        }
+        private JObject AppraisalPremise(GameItemElement item)
+        {
+            return new JObject { ["customer_id"] = ClientId, ["item_id"] = items.Identity(item),
+                ["count"] = item.unitCount, ["cash"] = PlayerStore.Instance.GetCash(),
+                ["day"] = StoreStation.Instance.dayCounter,
+                ["displayed_estimate"] = InspectionUIManager.Instance.apprisalServiceInputField.text,
+                ["rank"] = AppraisalRankHelper.GetRank() };
+        }
+        internal JObject AppraisalInspect()
+        {
+            var ui = InspectionUIManager.Instance;
+            bool open = ui != null && ui.panel != null && ui.panel.activeInHierarchy &&
+                ui.appraisalPanel != null && ui.appraisalPanel.activeInHierarchy;
+            var item = open ? ui.currentInspectingItem as GameItemElement : null;
+            bool measured = item != null && (bool?)workbench.Inspection.Read(item)["available"] == true;
+            bool current = measured && appraisalItem == item && appraisalQuote != null &&
+                JObject.DeepEquals(appraisalQuote, AppraisalPremise(item));
+            return new JObject { ["available"] = open && measured, ["customer_id"] = ClientId,
+                ["item_id"] = item == null ? null : items.Identity(item),
+                ["displayed_estimate"] = open ? ui.apprisalServiceInputField.text : null,
+                ["texts"] = open ? Texts(ui.appraisalPanel.transform) : new JArray(),
+                ["inspection"] = measured ? workbench.Inspection.Read(item) : null,
+                ["quote_id"] = current ? appraisalQuoteId : null,
+                ["source"] = "active_native_appraisal_panel_and_actual_magnifier",
+                ["hidden_answer_read"] = false, ["next"] = "inspect_visible_features_and_guide_then_supply_explicit_estimate" };
+        }
+        internal JObject AppraisalQuote(JObject args)
+        {
+            var item = AppraisalTarget(args); var ui = InspectionUIManager.Instance;
+            var buttons = ui.appraisalPanel.GetComponentsInChildren<Button>().Where(b => b.gameObject.activeInHierarchy && b.IsInteractable() &&
+                Enumerable.Range(0, b.onClick.GetPersistentEventCount()).Any(n =>
+                    b.onClick.GetPersistentTarget(n) == ui && b.onClick.GetPersistentMethodName(n) == "OnAppraisalServiceEstimated")).ToArray();
+            Vector2 point;
+            if (buttons.Length != 1 || !WindowSurface.Point(buttons[0], false, out point) ||
+                !ui.apprisalServiceInputField.IsInteractable() || ui.apprisalServiceInputField.readOnly)
+                throw new InvalidOperationException("native_appraisal_submit_or_input_unreachable");
+            appraisalQuoteId = Guid.NewGuid().ToString("N"); appraisalQuote = AppraisalPremise(item);
+            appraisalItem = item; appraisalButton = buttons[0];
+            return new JObject { ["quote_id"] = appraisalQuoteId, ["premise"] = appraisalQuote.DeepClone(),
+                ["inspection"] = workbench.Inspection.Read(item), ["hidden_answer_read"] = false,
+                ["next"] = "submit_explicit_integer_estimate_or_cancel" };
+        }
+        internal Func<JObject> AppraisalSubmit(JObject args)
+        {
+            var item = AppraisalTarget(args); var ui = InspectionUIManager.Instance;
+            if (args["estimate"]?.Type != JTokenType.Integer || (long)args["estimate"] < 0 || (long)args["estimate"] > 10000000)
+                throw new ArgumentException("estimate_integer_0_to_10000000_required");
+            Vector2 point;
+            if (appraisalQuote == null || (string)args["quote_id"] != appraisalQuoteId || appraisalItem != item ||
+                !JObject.DeepEquals(appraisalQuote, AppraisalPremise(item)) || appraisalButton == null ||
+                !appraisalButton.gameObject.activeInHierarchy || !appraisalButton.IsInteractable() ||
+                !WindowSurface.Point(appraisalButton, false, out point) ||
+                !ui.apprisalServiceInputField.IsInteractable() || ui.apprisalServiceInputField.readOnly)
+                throw new InvalidOperationException("appraisal_quote_expired_or_submit_unreachable");
+            int estimate = (int)args["estimate"], cash = PlayerStore.Instance.GetCash();
+            int day = StoreStation.Instance.dayCounter, count = item.unitCount;
+            var container = item.parentInventory;
+            var previousDialog = DialogUIManager.Instance.currentDialog;
+            var previousHistory = PlayerStore.Instance.dialogHistory.ToArray();
+            var evidence = workbench.Inspection.Read(item); string customer = ClientId, id = items.Identity(item);
+            var goods = new JArray(new JObject { ["item_id"] = id, ["count"] = item.unitCount, ["label"] = items.Find(item)["label"].DeepClone() });
+            appraisalQuoteId = null; appraisalQuote = null; appraisalItem = null;
+            var button = appraisalButton; appraisalButton = null;
+            OperationBoundary.Touch();
+            ui.StartEditingAppraisalField(); ui.apprisalServiceInputField.text = estimate.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            ui.FinishEditingAppraisalField(); button.onClick.Invoke();
+            float started = Time.realtimeSinceStartup;
+            return () => {
+            bool sameContext = PlayerStore.Instance != null && StoreStation.Instance != null &&
+                day == StoreStation.Instance.dayCounter && customer == ClientId;
+            bool destroyed = item == null || item.IsDestroyed(); int delta = PlayerStore.Instance.GetCash() - cash;
+            var dialog = DialogUIManager.Instance;
+            var feedback = dialog == null ? new JArray() : Texts(dialog.clientBubble);
+            var history = AppraisalEvidence.NewDisplayedLines(previousHistory, PlayerStore.Instance.dialogHistory.ToArray());
+            bool newFeedback = history.Length > 0 || dialog != null && dialog.currentDialog != null &&
+                dialog.currentDialog != previousDialog && feedback.Count > 0;
+            string outcome = AppraisalEvidence.Decide(sameContext, destroyed, delta,
+                !destroyed && item.unitCount == count && item.parentInventory == container, !ui.panel.activeInHierarchy, newFeedback);
+            bool accepted = outcome == "accepted", refused = outcome == "native_refused";
+            // Native bubble/conversation state is scheduled after the submit callback.
+            // Wait for observed feedback; never inspect the hidden valuation or retry submission.
+            if (!accepted && !refused && sameContext && Time.realtimeSinceStartup - started < 3f) return null;
+            var result = new JObject { ["status"] = accepted || refused ? "completed" : "outcome_unknown",
+                ["verified"] = accepted || refused, ["mode"] = "appraisal", ["outcome"] = accepted ? "accepted" : refused ? "native_refused" : "unknown",
+                ["customer_id"] = customer, ["item_id"] = id, ["estimate"] = estimate,
+                ["price"] = delta, ["cash_before"] = cash, ["cash_after"] = PlayerStore.Instance.GetCash(),
+                ["goods"] = goods, ["item_destroyed"] = destroyed, ["inspection"] = evidence,
+                ["day"] = day, ["hidden_answer_read"] = false, ["feedback_texts"] = feedback,
+                ["new_displayed_dialogue_history"] = new JArray(history),
+                ["native_callback"] = "current_appraisal_button_OnAppraisalServiceEstimated",
+                ["next"] = "observe_native_feedback_and_owned_appraisal_slip_no_automatic_retry" };
+            transactions.Add((JObject)result.DeepClone()); return result;
+            };
+        }
+        internal JObject AppraisalCancel(JObject args)
+        {
+            var item = AppraisalTarget(args);
+            if (appraisalQuote == null || appraisalItem != item || (string)args["quote_id"] != appraisalQuoteId ||
+                !JObject.DeepEquals(appraisalQuote, AppraisalPremise(item)))
+                throw new InvalidOperationException("appraisal_quote_expired");
+            appraisalQuoteId = null; appraisalQuote = null; appraisalItem = null; appraisalButton = null;
+            workbench.Inspection.Close();
+            return new JObject { ["status"] = "completed", ["cancelled"] = true, ["estimate_submitted"] = false,
+                ["cash"] = PlayerStore.Instance.GetCash(), ["item_destroyed"] = item.IsDestroyed() };
+        }
         internal JObject Control(JObject args)
         {
             Check(args, false); var s = PlayerStore.Instance; string action = (string)args["action"];
@@ -256,7 +392,8 @@ namespace APIbridge
                 case "food_supplier": factory = StoreClientListSupplier.CreateScavFoodSeller; break;
                 case "hungry_buyer": factory = StoreClientListTier.CreateHungrySpacer; break;
                 case "stamp_seller": factory = StoreClientList.CreateStampSeller; break;
-                default: throw new ArgumentException("fixture_kind_food_supplier_hungry_buyer_stamp_seller");
+                case "appraisal": factory = StoreClientListAppraisal.CreateAppraisalRandom; break;
+                default: throw new ArgumentException("fixture_kind_food_supplier_hungry_buyer_stamp_seller_appraisal");
             }
             OperationBoundary.Touch(); var c = factory(); ModHelper.SetClientSource(c, ModEntry.Id); sAdd(c);
             return new JObject { ["development_fixture"] = true, ["kind"] = kind, ["queue_count"] = PlayerStore.Instance.GetClientInQueueCount(), ["natural_queue_preserved"] = true };
@@ -299,7 +436,8 @@ namespace APIbridge
                 ["closing_panel_open"] = closingOpen, ["night_report_open"] = morningOpen,
                 ["closing_texts"] = closingOpen ? Texts(closing.UI.transform) : new JArray(),
                 ["night_report_texts"] = morningOpen ? Texts(reportRoot.transform) : new JArray(),
-                ["transactions_this_session"] = new JArray(transactions.Select(t => t.DeepClone())),
+                ["transactions_this_session"] = new JArray(transactions.Skip(restoredTransactions).Select(t => t.DeepClone())),
+                ["transactions_saved_history"] = new JArray(transactions.Take(restoredTransactions).Select(t => t.DeepClone())),
                 ["source"] = "native_active_closing_and_morning_UI_plus_bridge_receipts",
                 ["ledger_scope"] = "only_transactions_executed_by_this_bridge_session_not_full_game_accounting" };
         }

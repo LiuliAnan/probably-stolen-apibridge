@@ -122,6 +122,26 @@ namespace APIbridge
         internal string Identity(GameItem item) { return index.Identity(item, "instance"); }
         internal string ContainerIdentity(GameInventory inventory) { return index.Identity(inventory, "container"); }
         internal string Scope { get { return index.Scope; } }
+        internal static string PersistentId(int nativeId)
+        { return nativeId > 0 ? "saved-item:" + PlayerStore.Instance.runID + ":" + nativeId : null; }
+        internal JObject Identities(JObject args)
+        {
+            bool track = (bool?)args["track"] ?? false;
+            var ids = args["item_ids"] as JArray;
+            if (track && (ids == null || ids.Count == 0 || ids.Count > 256)) throw new ArgumentException("track_requires_1_to_256_owned_item_ids");
+            var selected = ids == null ? storedItems.Keys.ToArray() : ids.Select(t => {
+                var found = storedItems.Keys.FirstOrDefault(i => Identity(i) == (string)t);
+                if (found == null || !GeneralHelper.IsItemEffectivelyOwned(found)) throw new InvalidOperationException("identity_requires_current_owned_instance");
+                return found;
+            }).Distinct().ToArray();
+            if (track) foreach (var item in selected) { OperationBoundary.Touch(); item.GetUniqueID(); }
+            return new JObject { ["scope"] = Scope, ["run_id"] = PlayerStore.Instance.runID,
+                ["slot_id"] = PlayerStore.Instance.saveSlotId, ["disk_commit_verified"] = false,
+                ["source"] = "native_GameItem_uniqueId_saved_by_SaveManager_not_name_or_surface_guess",
+                ["entries"] = new JArray(selected.Select(item => new JObject { ["item_id"] = Identity(item),
+                    ["persistent_id"] = PersistentId(item.uniqueId), ["count"] = item.unitCount,
+                    ["unique_in_observed_inventory"] = item.uniqueId > 0 && storedItems.Keys.Count(i => i.uniqueId == item.uniqueId) == 1 })) };
+        }
         internal JObject Find(GameItem item) { JObject value; return currentItems.TryGetValue(item, out value) ? value : null; }
         internal IEnumerable<KeyValuePair<GameItem, JObject>> ExposedItems { get { return currentItems; } }
         internal IEnumerable<KeyValuePair<string, JObject>> ExposedContainers { get { return currentContainerRows; } }
@@ -160,13 +180,14 @@ namespace APIbridge
 
         internal JObject Capture(WindowSurface windows, JObject windowState, JArray texts, JArray actions)
         {
+            using var timing = PerformanceMetrics.Measure("inventory");
             index.Begin(); currentItems.Clear(); currentViews.Clear(); currentInventories.Clear(); currentContainerRows.Clear();
-            var nodes = UnityEngine.Object.FindObjectsOfType<TreeNodeRender>().OrderBy(n => n.GetInstanceID()).ToArray();
+            var nodes = UiCapture.Current.Nodes;
             var visibleItems = nodes.Where(n => n.element is GameItemElement item && item.handler == n &&
                 !item.IsDestroyed() && Exposed(n)).Take(2049).ToArray();
             bool itemsComplete = visibleItems.Length <= 2048;
             var itemRows = new JArray(); var containers = new JArray();
-            var textComponents = UnityEngine.Object.FindObjectsOfType<TMPro.TMP_Text>().ToDictionary(t => "text:" + t.GetInstanceID());
+            var textComponents = UiCapture.Current.Texts.ToDictionary(t => "text:" + t.GetInstanceID());
             var pages = new JArray();
             foreach (var node in nodes)
             {
@@ -251,24 +272,9 @@ namespace APIbridge
                 view["content_scope"] = "currently_exposed_projection_not_all_pages_or_hidden_contents";
                 currentViews[id] = view;
             }
-            // Bounded, per-item/per-container native admission probes; a candidate is not a transfer promise.
-            var admission = new JArray(); int pairs = 0;
-            foreach (var row in containers.OfType<JObject>())
-            {
-                var inventory = inventories.First(i => ContainerIdentity(i) == (string)row["container_id"]);
-                foreach (var item in currentItems.Keys.OrderBy(Identity))
-                {
-                    if (item.parentInventory == inventory || pairs >= 4096) continue;
-                    pairs++;
-                    var candidate = inventory.TryFindOneValidInventorySlot(item);
-                    admission.Add(new JObject { ["item_id"] = Identity(item), ["container_id"] = ContainerIdentity(inventory),
-                        ["item_token"] = currentItems[item]["observation"]["token"].DeepClone(),
-                        ["container_token"] = row["observation"]["token"].DeepClone(), ["candidate_available"] = candidate != null,
-                        ["source_removable"] = item.MayRemove(), ["source"] = "native_slot_probe_for_this_visible_item_only",
-                        ["validity"] = "snapshot_only_recheck_before_action",
-                        ["guaranteed_quantity"] = null });
-                }
-            }
+            // Native placement searches can traverse every cell of every destination.
+            // Resolve exactly the requested pair in storage.accepts/items.move.preview instead.
+            var admission = new JArray();
             foreach (var action in actions.OfType<JObject>())
             {
                 string target = (string)action["target_handle"];
@@ -286,7 +292,8 @@ namespace APIbridge
                 ["routing_options"] = new JObject { ["move_bought_items_to_inventory"] = EmporiumOption.MoveBoughtItemsToInventory,
                     ["source"] = "native_player_option_read_only", ["validity"] = "snapshot_only_not_a_settlement_receipt" },
                 ["items_complete"] = itemsComplete, ["containers_complete"] = inventories.Count <= 256,
-                ["admission_complete"] = currentItems.Keys.Sum(i => containers.OfType<JObject>().Count(c => (string)c["container_id"] != ContainerIdentity(i.parentInventory))) <= 4096 };
+                ["admission_complete"] = false,
+                ["admission_mode"] = "on_demand_storage.accepts_or_items.move.preview" };
         }
 
         internal JObject Inspect(string id, string token)

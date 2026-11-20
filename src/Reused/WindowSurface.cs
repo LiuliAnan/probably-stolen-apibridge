@@ -36,11 +36,16 @@ namespace APIbridge
         internal static Rect ScreenRect(RectTransform rect)
         {
             if (rect == null) return Rect.zero;
+            var capture = UiCapture.Current;
+            Rect cached;
+            if (capture != null && capture.Rects.TryGetValue(rect, out cached)) return cached;
             var canvas = rect.GetComponentInParent<Canvas>();
             var camera = canvas != null && canvas.renderMode != RenderMode.ScreenSpaceOverlay ? canvas.worldCamera : null;
             var corners = new Vector3[4]; rect.GetWorldCorners(corners);
             var points = corners.Select(c => RectTransformUtility.WorldToScreenPoint(camera, c)).ToArray();
-            return Rect.MinMaxRect(points.Min(p => p.x), points.Min(p => p.y), points.Max(p => p.x), points.Max(p => p.y));
+            var result = Rect.MinMaxRect(points.Min(p => p.x), points.Min(p => p.y), points.Max(p => p.x), points.Max(p => p.y));
+            if (capture != null) capture.Rects[rect] = result;
+            return result;
         }
         internal static JObject Bounds(Rect rect)
         { return new JObject { ["x"] = Math.Round(rect.x, 2), ["y"] = Math.Round(rect.y, 2),
@@ -57,12 +62,10 @@ namespace APIbridge
             blocker = null;
             if (!Active(component) || EventSystem.current == null || point.x < 0 || point.y < 0 || point.x > Screen.width || point.y > Screen.height)
                 return false;
-            var hits = new List<RaycastResult>();
-            EventSystem.current.RaycastAll(new PointerEventData(EventSystem.current) { position = point }, hits);
-            if (hits.Count == 0) return false;
-            blocker = hits[0].gameObject.transform;
-            return blocker == component.transform || blocker.IsChildOf(component.transform);
+            blocker = UiCapture.TopHit(point);
+            return blocker != null && (blocker == component.transform || blocker.IsChildOf(component.transform));
         }
+
         internal static bool Point(Component component, bool dragOnly, out Vector2 point)
         {
             point = Vector2.zero;
@@ -112,11 +115,12 @@ namespace APIbridge
 
         internal JObject Capture(Action<string, Component, string, string, Func<string, bool>> register)
         {
+            using var timing = PerformanceMetrics.Measure("windows");
             var all = new HashSet<PixelWindow>();
             if (WindowsHandler.current != null)
                 foreach (var w in WindowsHandler.current.visibleWindows) if (w != null && w.IsVisible()) all.Add(w);
             // Fixed windows and content windows do not all register with WindowsHandler.
-            foreach (var node in UnityEngine.Object.FindObjectsOfType<TreeNodeRender>())
+            foreach (var node in UiCapture.Current.Nodes)
             {
                 var w = node.window ?? node.FindParentWindow();
                 if (w != null && w.IsVisible() && Active(w.handler)) all.Add(w);

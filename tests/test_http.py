@@ -1,6 +1,8 @@
 import http.client
 import json
 import threading
+import tempfile
+import time
 import unittest
 from unittest.mock import Mock
 from http.server import ThreadingHTTPServer
@@ -25,9 +27,7 @@ class HttpTests(unittest.TestCase):
         self.http.server_close()
         self.thread.join()
         server.bridge = self.original
-        for task in server.tasks.tasks.values():
-            task.stop_requested.set()
-            task.status='cancelled'
+        server.tasks.close()
         server.tasks = self.original_tasks
 
     def request(self, method, path, payload=None, extra=None):
@@ -63,6 +63,35 @@ class HttpTests(unittest.TestCase):
         b.stopped=False
         self.assertEqual(self.request('POST',path,{'action':'resume'})[1]['status'],'running')
         self.assertEqual(self.request('POST',path,{'action':'cancel'})[1]['status'],'cancelled')
+
+    def test_durable_task_listing_and_explicit_resume_after_host_restart(self):
+        from test_recovery import DurableBridge
+        b = DurableBridge(); server.bridge = b
+        with tempfile.TemporaryDirectory() as directory:
+            server.tasks = TaskManager(b, journal_dir=directory)
+            code, created = self.request('POST', '/tasks', {'name': '恢复任务', 'steps': [
+                {'operation': 'items.move', 'verify': [{'path': 'state.cash', 'eq': 99}]}]})
+            self.assertEqual(code, 200)
+            deadline = time.monotonic() + 3
+            while not server.tasks.tasks[created['task_id']].results:
+                self.assertLess(time.monotonic(), deadline)
+                time.sleep(.01)
+            server.tasks.close()
+            server.tasks = TaskManager(b, journal_dir=directory)
+            rows = self.request('GET', '/tasks')[1]
+            self.assertEqual(len(rows), 1)
+            self.assertEqual(rows[0]['task_id'], created['task_id'])
+            self.assertEqual(rows[0]['status'], 'paused')
+            self.assertEqual(server.tasks.workers, {})
+            b.data['cash'] = 99
+            path = '/tasks/' + created['task_id']
+            self.assertEqual(self.request('POST', path, {'action': 'resume'})[0], 200)
+            deadline = time.monotonic() + 3
+            while server.tasks.tasks[created['task_id']].status != 'completed':
+                self.assertLess(time.monotonic(), deadline)
+                time.sleep(.01)
+            self.assertEqual(len(b.calls), 1)
+            server.tasks.close()
 
 
 if __name__ == '__main__':

@@ -6,7 +6,7 @@ using Newtonsoft.Json.Linq;
 
 namespace APIbridge
 {
-    // Session-only evidence. Records come from actual native tools, never hidden composition/answers.
+    // Evidence comes from actual native tools, never hidden composition/answers.
     // Ordinary tooltip changes (including the game's last-scan reset) invalidate cached evidence.
     internal sealed class KnowledgeAccess
     {
@@ -14,12 +14,40 @@ namespace APIbridge
         {
             internal GameItemElement Item;
             internal string Kind, Surface, Invalid;
-            internal int Count;
+            internal int Count, NativeId;
+            internal string ProjectionId;
             internal JObject Evidence;
         }
         private readonly ItemSurface items;
         private readonly Dictionary<string, Record> records = new Dictionary<string, Record>();
         internal KnowledgeAccess(ItemSurface surface) { items = surface; }
+        internal JArray Export()
+        {
+            return new JArray(records.Values.Select(r => new JObject { ["native_id"] = r.NativeId, ["kind"] = r.Kind,
+                ["surface"] = r.Surface, ["count"] = r.Count, ["invalid"] = r.Invalid, ["evidence"] = r.Evidence.DeepClone() }));
+        }
+        internal void Restore(JArray rows)
+        {
+            if (rows.Count > 1024) throw new InvalidOperationException("knowledge_history_limit_preserve_original");
+            foreach (var row in rows.OfType<JObject>())
+            {
+                RunMemory.Fields(row, "native_id", "kind", "surface", "count", "invalid", "evidence");
+                if (row["native_id"].Type != JTokenType.Integer || (int)row["native_id"] <= 0 ||
+                    row["count"].Type != JTokenType.Integer || (int)row["count"] <= 0 ||
+                    row["kind"].Type != JTokenType.String || row["surface"].Type != JTokenType.String ||
+                    !(row["evidence"] is JObject) || (bool?)row["evidence"]["available"] != true ||
+                    (row["invalid"].Type != JTokenType.Null && row["invalid"].Type != JTokenType.String))
+                    throw new InvalidOperationException("invalid_knowledge_history_preserve_original");
+                var r = new Record { NativeId = (int)row["native_id"], Kind = (string)row["kind"],
+                    Surface = (string)row["surface"], Count = (int)row["count"],
+                    Invalid = (string)row["invalid"] ?? "loaded_historical_evidence_retest_current_state",
+                    Evidence = (JObject)row["evidence"].DeepClone() };
+                string key = r.NativeId + ":" + r.Kind;
+                if (records.ContainsKey(key)) throw new InvalidOperationException("duplicate_knowledge_history_preserve_original");
+                records.Add(key, r);
+            }
+            if (rows.Any(t => !(t is JObject))) throw new InvalidOperationException("invalid_knowledge_rows_preserve_original");
+        }
         private static string Surface(GameItemElement item)
         {
             if (!item.HasTooltip()) return "";
@@ -33,11 +61,12 @@ namespace APIbridge
         internal void Remember(GameItemElement item, string kind, JObject evidence)
         {
             if (item == null || (bool?)evidence["available"] != true) return;
-            records[items.Identity(item) + ":" + kind] = new Record { Item = item, Kind = kind,
+            OperationBoundary.Touch(); int nativeId = item.GetUniqueID();
+            records[nativeId + ":" + kind] = new Record { Item = item, NativeId = nativeId, ProjectionId = items.Identity(item), Kind = kind,
                 Surface = Surface(item), Count = item.unitCount, Evidence = (JObject)evidence.DeepClone() };
         }
         internal void Invalidate(GameItem item, string reason)
-        { foreach (var record in records.Values.Where(r => r.Item == item && r.Invalid == null)) record.Invalid = reason; }
+        { foreach (var record in records.Values.Where(r => (r.Item == item || item.uniqueId > 0 && r.NativeId == item.uniqueId) && r.Invalid == null)) record.Invalid = reason; }
         internal void InvalidateAll(string reason)
         { foreach (var record in records.Values.Where(r => r.Invalid == null)) record.Invalid = reason; }
         internal JObject Read(JObject args)
@@ -47,18 +76,23 @@ namespace APIbridge
             var known = items.StoredItems.FirstOrDefault(p => items.Identity(p.Key) == id);
             bool present = known.Key != null;
             var history = new JArray();
-            foreach (var r in records.Values.Where(r => items.Identity(r.Item) == id))
+            foreach (var r in records.Values.Where(r => r.ProjectionId == id || present && known.Key.uniqueId > 0 && r.NativeId == known.Key.uniqueId))
             {
-                if (r.Item.IsDestroyed()) r.Invalid = r.Invalid ?? "instance_destroyed_or_consumed";
+                var candidates = items.StoredItems.Where(p => p.Key.uniqueId == r.NativeId).ToArray();
+                if (candidates.Length > 1) r.Invalid = r.Invalid ?? "persistent_identity_ambiguous_retest";
+                if (r.Item == null && candidates.Length == 1) { r.Item = candidates[0].Key as GameItemElement; r.ProjectionId = items.Identity(r.Item); }
+                if (r.Item == null || r.Item.IsDestroyed()) r.Invalid = r.Invalid ?? "instance_destroyed_or_consumed";
                 else if (!present) r.Invalid = r.Invalid ?? "instance_left_observed_inventory";
                 else if (r.Count != r.Item.unitCount) r.Invalid = r.Invalid ?? "quantity_or_batch_changed_retest";
                 else if (Surface(r.Item) != r.Surface) r.Invalid = r.Invalid ?? "ordinary_item_information_changed_retest";
-                history.Add(new JObject { ["kind"] = r.Kind, ["validity"] = r.Invalid == null ? "no_observed_change" : "invalidated",
+                history.Add(new JObject { ["kind"] = r.Kind, ["persistent_id"] = ItemSurface.PersistentId(r.NativeId),
+                    ["validity"] = r.Invalid == null ? "no_observed_change" : "invalidated",
                     ["reason"] = r.Invalid, ["source"] = "historical_actual_tool_result", ["historical"] = true,
                     ["current_measurement"] = false, ["evidence"] = r.Evidence.DeepClone() });
             }
             return new JObject { ["item_id"] = id, ["present"] = present, ["available"] = history.Count > 0,
-                ["records"] = history, ["scope"] = items.Scope, ["persistence"] = "current_player_projection_session_only",
+                ["records"] = history, ["scope"] = items.Scope, ["persistence"] = "native_per_run_ModData_next_native_save",
+                ["disk_commit_verified"] = false,
                 ["currentness"] = "historical_evidence_only_retest_for_current_internal_values",
                 ["invalidation"] = "ordinary_tooltip_quantity_disappearance_native_sleep_and_bridge_mutations_no_hidden_state_comparison" };
         }

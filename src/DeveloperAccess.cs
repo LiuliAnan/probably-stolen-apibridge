@@ -18,6 +18,7 @@ namespace APIbridge
         private static readonly FieldInfo WindowRegistry = typeof(CustomUIManager).GetField("windowsById", BindingFlags.Instance | BindingFlags.NonPublic);
         private readonly HashSet<string> developerWindows = new HashSet<string>();
         private static readonly HashSet<Transform> developerRoots = new HashSet<Transform>();
+        internal static bool IsDeveloperRoot(Transform transform) { return developerRoots.Contains(transform); }
         internal static bool IsDeveloper(Transform transform)
         {
             for (var node = transform; node != null; node = node.parent)
@@ -39,6 +40,22 @@ namespace APIbridge
             "client-faces", "gun-order-test", "gun-service-test", "loc-plural-test", "loc-smart-list", "loot-list", "loot-roll",
             "mod-scan", "paper-list", "paper-open", "paper-close", "paper-reload", "paper-edit", "paper-item", "serpico-test", "tutorial-bubble" };
         private static readonly Regex ArgumentText = new Regex("^[\\p{L}\\p{N}_./:+ -]{0,160}$");
+        internal JObject BlackoutFixture(JObject args)
+        {
+            var manager = StoreStation.Instance.storeEventManager;
+            if ((string)args["action"] != "start") throw new ArgumentException("blackout_fixture_action_start_only");
+            if (manager.IsBlackoutEventActive()) throw new InvalidOperationException("blackout_already_active_do_not_replay");
+            if (!manager.IsPlayerAffectedByBlackout()) throw new InvalidOperationException("test_save_has_native_blackout_exemption_use_independent_new_test");
+            // F9 exposes afterhour events only. This fixed native factory and event
+            // lifecycle fill the station-event test gap; never toggle power flags.
+            OperationBoundary.Touch();
+            manager.ActivateEvent(EventListNormal.StationWideBlackout());
+            manager.CheckBlackOutEvent();
+            return new JObject { ["development_fixture"] = true, ["blackout_event_active"] = manager.IsBlackoutEventActive(),
+                ["affected"] = manager.IsPlayerAffectedByBlackout(), ["store_power_on"] = PlayerStore.Instance.isPowerOn,
+                ["native_duration_days"] = 2, ["source"] = "native_StationWideBlackout_ActivateEvent_CheckBlackOutEvent",
+                ["recovery"] = "normal_native_event_expiry_and_power_service_no_manual_power_flag_override" };
+        }
         private Dictionary<string, CustomUIWindow> Windows()
         {
             var manager = CustomUIManager.Instance;
@@ -178,33 +195,40 @@ namespace APIbridge
             var window = CustomUIManager.Instance.GetWindow(windowId);
             if (window == null || !window.IsVisible) throw new InvalidOperationException("developer_window_closed");
             var before = Windows().Where(p => p.Value.IsVisible).Select(p => p.Key).ToArray();
-            bool found = false;
-            foreach (var b in window.root.GetComponentsInChildren<Button>().Where(b => "button:" + b.GetInstanceID() == id))
-            { if (!b.IsInteractable()) throw new InvalidOperationException("button_disabled"); OperationBoundary.Touch(); b.onClick.Invoke(); found = true; }
-            foreach (var input in window.root.GetComponentsInChildren<TMP_InputField>().Where(c => "input:" + c.GetInstanceID() == id))
+            // Native filters rebuild and destroy their entire window synchronously.
+            // Resolve the single callback before invoking it; never traverse the old root afterwards.
+            Action invoke = null;
+            var b = window.root.GetComponentsInChildren<Button>().SingleOrDefault(c => "button:" + c.GetInstanceID() == id);
+            var input = window.root.GetComponentsInChildren<TMP_InputField>().SingleOrDefault(c => "input:" + c.GetInstanceID() == id);
+            var toggle = window.root.GetComponentsInChildren<Toggle>().SingleOrDefault(c => "toggle:" + c.GetInstanceID() == id);
+            var dropdown = window.root.GetComponentsInChildren<TMP_Dropdown>().SingleOrDefault(c => "dropdown:" + c.GetInstanceID() == id);
+            var click = window.root.GetComponentsInChildren<MonoBehaviour>().SingleOrDefault(c => "pointer:" + c.GetInstanceID() == id && c is IPointerClickHandler && !(c is Selectable));
+            if (b != null)
+            { if (!b.IsInteractable()) throw new InvalidOperationException("button_disabled"); invoke = () => b.onClick.Invoke(); }
+            else if (input != null)
             {
                 string value = (string)args["value"];
                 if (!input.IsInteractable() || input.readOnly || value == null || value.Length > 256) throw new ArgumentException("invalid_input");
-                OperationBoundary.Touch(); input.text = value; input.onEndEdit.Invoke(value); found = true;
+                invoke = () => { input.text = value; if (input != null) input.onEndEdit.Invoke(value); };
             }
-            foreach (var toggle in window.root.GetComponentsInChildren<Toggle>().Where(c => "toggle:" + c.GetInstanceID() == id))
-            { if (!toggle.IsInteractable()) throw new InvalidOperationException("toggle_disabled"); bool value = (bool)args["value"]; OperationBoundary.Touch(); toggle.isOn = value; found = true; }
-            foreach (var dropdown in window.root.GetComponentsInChildren<TMP_Dropdown>().Where(c => "dropdown:" + c.GetInstanceID() == id))
+            else if (toggle != null)
+            { if (!toggle.IsInteractable()) throw new InvalidOperationException("toggle_disabled"); bool value = (bool)args["value"]; invoke = () => toggle.isOn = value; }
+            else if (dropdown != null)
             {
                 int value = (int)args["value"];
                 if (!dropdown.IsInteractable() || value < 0 || value >= dropdown.options.Count) throw new ArgumentException("invalid_dropdown");
-                OperationBoundary.Touch(); dropdown.value = value; found = true;
+                invoke = () => dropdown.value = value;
             }
-            foreach (var click in window.root.GetComponentsInChildren<MonoBehaviour>().Where(c => "pointer:" + c.GetInstanceID() == id && c is IPointerClickHandler && !(c is Selectable)))
+            else if (click != null)
             {
                 if (!click.isActiveAndEnabled || EventSystem.current == null) throw new InvalidOperationException("pointer_control_unavailable");
-                OperationBoundary.Touch();
-                ((IPointerClickHandler)click).OnPointerClick(new PointerEventData(EventSystem.current) {
+                var pointer = new PointerEventData(EventSystem.current) {
                     button = PointerEventData.InputButton.Left, clickCount = 1,
-                    position = PlayerSurface.ScreenPoint(click) });
-                found = true;
+                    position = PlayerSurface.ScreenPoint(click) };
+                invoke = () => ((IPointerClickHandler)click).OnPointerClick(pointer);
             }
-            if (!found) throw new ArgumentException("stale_developer_control");
+            if (invoke == null) throw new ArgumentException("stale_developer_control");
+            OperationBoundary.Touch(); invoke();
             TrackNew(before); RefreshExclusions();
             return new JObject { ["status"] = "invoked", ["mode"] = "dev", ["ui"] = Ui(), ["business_completion_verified"] = false };
         }
