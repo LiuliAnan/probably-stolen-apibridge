@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [string]$Settings = (Join-Path $PSScriptRoot '..\.local\settings.json'),
-    [ValidateSet('AppraisalEvidence','NativeExpense','ObservationComparison','RunMemory','SaveAccess')]
+    [ValidateSet('AppraisalEvidence','ApprovedSaleGuard','NativeExpense','ObservationComparison','PlumbingAccess','RunMemory','SaveAccess','StorageOrganizer')]
     [string[]]$Harness
 )
 
@@ -17,10 +17,13 @@ New-Item -ItemType Directory -Path $build -Force | Out-Null
 # Explicit source lists: a harness compiles only the implementation it exercises.
 $sources = [ordered]@{
     AppraisalEvidence = @('AppraisalEvidence.cs')
+    ApprovedSaleGuard = @('ApprovedSaleGuard.cs')
     NativeExpense = @('NativeExpenseObserver.cs')
     ObservationComparison = @('ObservationComparison.cs')
+    PlumbingAccess = @('PlumbingAccess.cs', 'OperationBoundary.cs')
     RunMemory = @('RunMemory.cs')
     SaveAccess = @('SaveAccess.cs', 'OperationBoundary.cs')
+    StorageOrganizer = @('StorageOrganizer.cs', 'OperationBoundary.cs')
 }
 if (-not $Harness) { $Harness = @($sources.Keys) }
 

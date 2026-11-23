@@ -161,7 +161,7 @@ namespace APIbridge
             }
             return new JObject { ["selected_item_id"] = items.Identity(item), ["status"] = "invoked" };
         }
-        internal JObject Settle(JObject args, string mode)
+        internal JObject Settle(JObject args, string mode, Action<JObject, int, int> approved = null)
         {
             Check(args); var s = PlayerStore.Instance; var e = EmporiumEntry.Instance; var c = Client;
             bool buy = mode != "sell", wholesale = mode == "wholesale";
@@ -193,6 +193,13 @@ namespace APIbridge
             var before = new JArray(targets.Select(i => new JObject { ["item_id"] = items.Identity(i), ["count"] = i.unitCount, ["label"] = items.Find(i)["label"].DeepClone() }));
             int cash = s.GetCash(); string customer = ClientId;
             string customerHeader = UI.IsOpen ? Field<NegotiationTabletFrame>(UI, "frame").clientSubtitle.text : null;
+            if (approved != null)
+            {
+                // The sellable list can omit refused or non-owned goods. Recheck the actual counter.
+                if (buy || targets.Count != 1 || e.backInvinvElement.childItems.Count != 1 || !GeneralHelper.IsItemOwned(targets[0]))
+                    throw new InvalidOperationException("approved_sale_requires_one_owned_item");
+                approved((JObject)before[0], cash, price);
+            }
             OperationBoundary.Touch(); button.button.onClick.Invoke();
             bool money = s.GetCash() == cash + (buy ? -price : price);
             bool ownership = targets.All(i => (i as GameItemElement)?.IsDestroyed() == true || GeneralHelper.IsItemOwned(i) == buy);

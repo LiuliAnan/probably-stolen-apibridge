@@ -12,6 +12,7 @@
 | trade.select | customer_id、item_id，可选 item_token | 调用原版商品行选择回调，不直接成交 |
 | trade.buy | customer_id、item_id、expected_price，可选 item_token | 单买；待结算柜台必须只有这一件未拥有商品；原版 OnBuyAllClick 在单件暂放条件下结算 |
 | trade.sell | 同上 | 单件卖出；待结算区只能有一件满足顾客需求的可售商品；调用原版 OnSellAllClick |
+| trade.sell.approved | 独立人工审批 CLI 生成的单次请求；需 `approved_sale_v1` | 仅候选构建；在命名测试档用同一原版结算入口，并在调用前复验标的、报价、预算和审批时效。不注册为 MCP 工具，不用 `trade.sell` 回退。见[人工审批流程](GAME-AGENT-V01.zh-CN.md#人工审批普通单件卖出) |
 | trade.wholesale | customer_id、expected_price | 整批报价结算，所有未购买商品必须先暂放到 back；调用原版 OnWholesaleClick，保留原版整批折扣和业务回调 |
 | shop.report | 无 | 当前结束营业面板和次日夜间报告文字，以及本会话接口成交回执；不是所有手动交易的完整财务账簿 |
 | inspection.read | item_id，可选 item_token | 对此物品实际使用放大镜、且检查面板仍打开时，返回原版当前展示的部件词条与文字 |

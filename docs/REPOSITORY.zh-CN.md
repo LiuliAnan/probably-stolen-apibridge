@@ -1,6 +1,6 @@
 # 仓库与开发环境
 
-当前开发版 **0.17.4** 的验收目标是 *Probably Stolen* **100-REV13**。本仓库不分发游戏程序集；从源码构建需要 Windows、本机游戏，以及 Unity **6000.3.7f1** 的编辑器工具链。宿主和文档检查只需要 Python **3.10+** 标准库，不需要 Unity 或游戏。
+当前源码 **0.17.7** 的验收目标是 *Probably Stolen* **100-REV13**。本仓库不分发游戏程序集；从源码构建需要 Windows、本机游戏，以及 Unity **6000.3.7f1** 的编辑器工具链。宿主和文档检查只需要 Python **3.10+** 标准库，不需要 Unity 或游戏；Agent 的完整测试另需可选依赖，见[安装与索引](api/GAME-AGENT-V01.zh-CN.md#安装与索引)。
 
 ## 目录职责
 
@@ -8,6 +8,7 @@
 |---|---|
 | [`src/`](../src/) | 游戏内 C# 模组；复用模块及来源说明见 [`src/Reused/`](../src/Reused/) |
 | [`host/`](../host/) | 文件客户端、可选本机 HTTP、任务 SQLite 日志与显式重绑 |
+| [`agent/`](../agent/) | 离线知识库、只读 MCP、路线规则与独立人工审批 CLI |
 | [`tests/`](../tests/) | Python 离线测试和 C# harness 源码 |
 | [`tools/`](../tools/) | 构建、安装、文档检查、离线回归和本机实机验收 |
 | [`docs/`](README.md) | API、架构、计划、验收和历史档案 |
@@ -49,10 +50,12 @@ python -B -X utf8 tools/check_docs.py
 & ./tools/test-managed.ps1 -Harness ObservationComparison
 ```
 
-旧 `tools/test-*.ps1` 名称仍可执行，统一转到同一个 runner，不必另外跑一遍。`*_acceptance.py` 多数是面向特定测试档的实机脚本，不属于离线测试；某些会保存或改变游戏状态。仅核对脚本参数与报告后在命名测试副本中执行。过夜先核对保险已选且可支付，未知结果按原 `request_id` 核对，不能整段重投。性能复跑见 [0.17.4 专项报告](PERFORMANCE-P2-VALIDATION-20261120.zh-CN.md)。
+标准库环境会跳过需要可选依赖的用例；安装 Agent 依赖后，再在同一个虚拟环境运行整套 Python 测试及 `python -B -X utf8 -m tools.agent_acceptance`。
+
+旧 `tools/test-*.ps1` 名称仍可执行，统一转到同一个 runner，不必另外跑一遍。`*_acceptance.py` 多数是面向特定测试档的实机脚本，不属于离线测试；某些会保存或改变游戏状态。仅核对脚本参数与报告后在命名测试副本中执行。过夜先核对保险已选且可支付，未知结果按原 `request_id` 核对，不能整段重投。水路复跑见[水龙头与排水口验收](validation/PLUMBING-VALIDATION-20261120.zh-CN.md)，性能基线见 [0.17.4 专项报告](PERFORMANCE-P2-VALIDATION-20261120.zh-CN.md)。
 
 ## 开发包和回滚
 
-源码、宿主、示例与文档同步到既有 Private 仓库。私有 `v0.17.4` 预发布附件包含经过实机验证的 `APIbridge-0.17.4-dev.zip` 与 SHA-256 校验文件；ZIP 内只有 `APIbridge/APIbridge.dll` 和 `APIbridge/manifest.xml`。它不安装 Python 宿主，不包含游戏资源，也不是工坊发布或开源授权。
+源码、宿主、示例与文档同步到既有 Private 仓库。0.17.7 以独立 Git 源码分支交付，没有新标签、GitHub Release 或开发包附件。已发布的私有 `v0.17.4` 预发布附件包含经过实机验证的 `APIbridge-0.17.4-dev.zip` 与 SHA-256 校验文件；ZIP 内只有 `APIbridge/APIbridge.dll` 和 `APIbridge/manifest.xml`。它不安装 Python 宿主，不包含游戏资源，也不是工坊发布或开源授权。
 
 运行 `Get-FileHash -Algorithm SHA256 -LiteralPath <ZIP>` 与附件或[版本摘要](validation/0.17.4-summary.json)核对。回滚前关闭游戏，恢复备份的同版本 DLL 和 manifest，不回放旧任务或修改原存档。旧 `v0.10.0` 归档仍按自己的历史报告解释。

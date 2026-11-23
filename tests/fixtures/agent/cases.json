@@ -1,0 +1,31 @@
+{
+  "note": "Synthetic planning observations only. Prices are test inputs, not claims about REV13.",
+  "scenarios": [
+    {"id":"water_ready","expect":"water","observation":{"available":true,"binding_id":"fixture-water","cash":550,"rent_reserve":200,"owned_roles":["purifier","scanner","power","container","outlet","raw"],"quotes":[]}},
+    {"id":"funding_gap","expect":"fund_water","observation":{"available":true,"binding_id":"fixture-gap","cash":360,"rent_reserve":200,"owned_roles":["scanner","power","container","outlet","raw"],"quotes":[{"kind":"buy","role":"purifier","label":"净水器","amount":180,"count":1},{"kind":"sell","label":"一支牙膏","amount":65,"count":1}]}},
+    {"id":"trade_pivot","expect":"trade","observation":{"available":true,"binding_id":"fixture-trade","cash":450,"rent_reserve":200,"owned_roles":[],"quotes":[{"kind":"sell","label":"一卷厕纸","amount":40,"count":1}]}},
+    {"id":"pause_missing","expect":"pause","observation":{"available":true,"binding_id":"fixture-pause","cash":450,"rent_reserve":200,"owned_roles":[],"quotes":[]}},
+    {"id":"water_light","expect":"water_light","observation":{"available":true,"binding_id":"fixture-light","cash":268,"rent_reserve":200,"owned_roles":["container","micro","raw"],"owned_unused_strips":2,"quotes":[]}},
+    {"id":"water_probe","expect":"water_probe","observation":{"available":true,"binding_id":"fixture-probe","cash":400,"rent_reserve":200,"owned_roles":["container","micro"],"owned_unused_strips":2,"unverified_water_vessel":true,"quotes":[]}},
+    {"id":"water_empty_tap","expect":"pause","observation":{"available":true,"binding_id":"fixture-tap","cash":400,"rent_reserve":200,"owned_roles":["purifier","scanner","power","container","outlet"],"visible_tap_hint":true,"quotes":[]}}
+  ],
+  "queries": [
+    ["facts","净水器 使用",["净水器#使用"]],
+    ["facts","自动售水机 核心与升级",["自动售水机#核心与升级"]],
+    ["facts","水质扫描仪 检测",["水质扫描仪#检测","水质扫描仪#概览","水质扫描仪#获取途径"]],
+    ["facts","取得原水 水龙头",["水路#原水与设备来源","水资源交易#原水与设备来源"]],
+    ["facts","阵营 声望",["人脉#派系与解锁","派系#派系","派系#声望等级"]],
+    ["facts","租金",["房租#租金与预留","房租#预期租金","房租#速览"]],
+    ["facts","新游戏 开局",["新游戏#开局与特性","新游戏#通用起始物品","新游戏#学徒"]],
+    ["facts","展示柜 商品吸引买家",["展示柜#商品吸引买家"]],
+    ["facts","交易规则 报价",["交易规则#报价与成交","交易规则#报价"]],
+    ["guides","开店第一天",["beginner-guide#开店第一天，先做什么？"]],
+    ["guides","取得原水 水龙头",["water-purification#取得原水，接通店内水龙头"]],
+    ["guides","滤芯 水罐 过滤",["water-purification#滤水器 + 水罐：倒水时过滤"]],
+    ["guides","充能器 电池",["energy-cells-and-charging#充能器","energy-cells-and-charging#电池和充电设备从哪里获得？"]],
+    ["guides","展示櫃 招牌 买家",["display-case-and-customers#商品招买家，招牌找卖家"]],
+    ["guides","卖水 开局",["water-purification#没选水商开局，怎么加卖水生意？"]],
+    ["facts","紫钻飞艇量子矿计划",[]],
+    ["guides","随机测试不存在的名词蝾螈时间回环",[]]
+  ]
+}

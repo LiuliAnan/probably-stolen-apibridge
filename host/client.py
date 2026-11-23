@@ -109,7 +109,7 @@ class Bridge:
             raise ValueError('light query supports only finance, run and shop')
         return self.call('state.query', {'resource': resource, 'capture': 'light'}, timeout=timeout, request_id=request_id)
 
-    def call(self, operation, args=None, timeout=65, request_id=None):
+    def call(self, operation, args=None, timeout=65, request_id=None, *, expected_session=None):
         args = {} if args is None else args
         if not isinstance(args, dict):
             raise ValueError('args must be an object')
@@ -120,6 +120,8 @@ class Bridge:
         if existing is not None:
             if not self._same(existing.get('request', {}), operation, args):
                 raise RuntimeError('request_id_conflict')
+            if expected_session is not None and existing.get('session_id') != expected_session:
+                raise RuntimeError('request_session_mismatch')
             return existing
         request_path = self.folder / f'req-{request_id}.json'
         dispatch = self.read(self.folder / f'dispatch-{request_id}.json')
@@ -127,12 +129,16 @@ class Bridge:
         if previous:
             if not self._same(previous, operation, args):
                 raise RuntimeError('request_id_conflict')
+            if expected_session is not None and previous.get('session_id') != expected_session:
+                raise RuntimeError('request_session_mismatch')
             # Existing request/dispatch: wait for its receipt; do not resubmit.
         else:
             passive = light or operation in ('performance.inspect', 'performance.reset')
             state = self.heartbeat() if passive else self.state()
             if light and state.get('light_state_query') is not True:
                 raise RuntimeError('Game does not support light state.query; use a regular query explicitly')
+            if expected_session is not None and state.get('session_id') != expected_session:
+                raise RuntimeError('request_session_mismatch')
             request = {
                 'request_id': request_id, 'session_id': state['session_id'],
                 'operation': operation, 'args': args,
@@ -151,7 +157,8 @@ class Bridge:
                 os.link(tmp, request_path)
             except FileExistsError:
                 competing = self.read(request_path)
-                if not competing or not self._same(competing, operation, args):
+                if (not competing or not self._same(competing, operation, args)
+                        or (expected_session is not None and competing.get('session_id') != expected_session)):
                     raise RuntimeError('request_id_conflict')
             finally:
                 tmp.unlink(missing_ok=True)
@@ -167,6 +174,8 @@ class Bridge:
             if result is not None:
                 if not self._same(result.get('request', {}), operation, args):
                     raise RuntimeError('request_id_conflict')
+                if expected_session is not None and result.get('session_id') != expected_session:
+                    raise RuntimeError('request_session_mismatch')
                 return result
             if time.monotonic() >= next_hint:
                 # Re-advertise the same durable intent; never create a second dispatch.

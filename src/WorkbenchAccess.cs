@@ -16,12 +16,13 @@ namespace APIbridge
         internal readonly ToolAccess Tools;
         internal readonly ManufacturingAccess Manufacturing;
         internal readonly ItemOperations Operations;
+        internal readonly PlumbingAccess Plumbing;
         private GameItemElement scanTool, scanTarget;
         private long scanSequence;
         private InspectionAccess inspection;
         internal readonly KnowledgeAccess Knowledge;
         internal InspectionAccess Inspection { get { return inspection ?? (inspection = new InspectionAccess(items)); } }
-        internal WorkbenchAccess(ItemSurface surface, Func<UnityEngine.Component, bool> reachable) { items = surface; Reachable = reachable; Knowledge = new KnowledgeAccess(items); Tools = new ToolAccess(items, this); Manufacturing = new ManufacturingAccess(items, this); Operations = new ItemOperations(items, this); }
+        internal WorkbenchAccess(ItemSurface surface, Func<UnityEngine.Component, bool> reachable) { items = surface; Reachable = reachable; Knowledge = new KnowledgeAccess(items); Tools = new ToolAccess(items, this); Manufacturing = new ManufacturingAccess(items, this); Operations = new ItemOperations(items, this); Plumbing = new PlumbingAccess(items, this); }
         internal void Invalidate(GameItem item, string reason) { Knowledge.Invalidate(item, reason); Tools.Invalidate(item, reason); }
         internal void InvalidateAll(string reason) { Knowledge.InvalidateAll(reason); Tools.InvalidateAll(reason); }
         internal void CheckInteraction()
@@ -55,24 +56,32 @@ namespace APIbridge
                 ["behaviour_can"] = manager != null && manager.CanTarget(source, target),
                 ["source"] = "native_target_predicates_snapshot" };
         }
+        internal static bool CanUseTarget(GameItem source, GameItem target, ItemBehaviourManager manager)
+        {
+            bool behaviour = manager != null && manager.MayTarget(source, target) && manager.CanTarget(source, target);
+            bool native = source.MayTarget(target) && source.CanTarget(target);
+            return behaviour || native;
+        }
+        internal static void InvokeTarget(GameItemElement source, GameItemElement target, ItemBehaviourManager manager)
+        {
+            // Match ItemSelectHandler.OnEventPress, including the second post-behaviour check.
+            OperationBoundary.Touch();
+            if (manager != null) manager.Target(source, target);
+            if (!source.IsDestroyed() && !target.IsDestroyed() && source.MayTarget(target) && source.CanTarget(target))
+                source.Target(target);
+        }
         internal JObject Use(JObject args)
         {
             CheckInteraction();
             var source = Item(args, ""); var target = Item(args, "target_");
             if (source == target) throw new InvalidOperationException("source_equals_target");
             var manager = ItemBehaviourManager.current;
-            bool behaviour = manager != null && manager.MayTarget(source, target) && manager.CanTarget(source, target);
-            bool native = source.MayTarget(target) && source.CanTarget(target);
-            if (!behaviour && !native) throw new InvalidOperationException("native_target_unavailable");
+            if (!CanUseTarget(source, target, manager)) throw new InvalidOperationException("native_target_unavailable");
             var beforeSource = Tooltip(source); var beforeTarget = Tooltip(target);
             var inventoryBefore = Operations.Snapshot();
-            // Match ItemSelectHandler.OnEventPress ordering, including the second post-behaviour check.
             if (!ToolAccess.Diagnostic(source) && source.identifier != "labeler" && source.identifier != "labeler_blue")
             { Invalidate(source, "item_use_may_change_sample_retest"); Invalidate(target, "item_use_may_change_sample_retest"); }
-            OperationBoundary.Touch();
-            if (manager != null) manager.Target(source, target);
-            if (!source.IsDestroyed() && !target.IsDestroyed() && source.MayTarget(target) && source.CanTarget(target))
-                source.Target(target);
+            InvokeTarget(source, target, manager);
             var scanner = WaterScannerUIManager.Instance;
             if (source.identifier == "aquascan" && scanner != null && scanner.panel != null && scanner.panel.activeInHierarchy && scanner.currentWaterContainer == target)
             { scanTool = source; scanTarget = target; scanSequence++; }

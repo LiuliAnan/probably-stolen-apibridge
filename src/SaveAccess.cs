@@ -29,6 +29,11 @@ namespace APIbridge
             if (slot == 209 || slot == 210 || name == null || !name.StartsWith("APIbridge-test", StringComparison.Ordinal)) return;
             namedTestRun = PlayerStore.Instance.runID; namedTestName = name; namedTestSlot = slot;
         }
+        internal string BoundTestName
+        {
+            get { return PlayerStore.HasInstance && namedTestSlot == PlayerStore.Instance.saveSlotId &&
+                namedTestRun == PlayerStore.Instance.runID ? namedTestName : null; }
+        }
         internal string EnsureNamedTest()
         {
             int slot = PlayerStore.Instance.saveSlotId;
@@ -131,7 +136,7 @@ namespace APIbridge
                 throw new InvalidOperationException("native_new_game_screen_not_ready:" + typeof(T).Name);
             return frame;
         }
-        internal void NewTest(string name)
+        internal void NewTest(string name, Action configuredStart = null)
         {
             RequireMenu();
             if (String.IsNullOrWhiteSpace(name) || !name.StartsWith("APIbridge-test", StringComparison.Ordinal) || name.Length > 48)
@@ -139,6 +144,7 @@ namespace APIbridge
             if (LoadGameUI.IsOpen || NewGameSpecializationUI.IsOpen || NewGamePerksUI.IsOpen || NewGameDifficultyUI.IsOpen)
                 throw new InvalidOperationException("close_existing_new_or_load_menu_first");
             slotsBeforeNew = SaveUIManager.GetOrderedSlotIds().ToArray(); newTestName = name;
+            if (configuredStart != null) { configuredStart(); return; }
             OperationBoundary.Touch(); MainMenuUIController.Instance.OnNewGameClick();
             NewGameFrame<NewGameSpecializationFrame>().continueButton.onClick.Invoke();
             NewGameFrame<NewGamePerksFrame>().continueButton.onClick.Invoke();
@@ -155,18 +161,24 @@ namespace APIbridge
             if (!NewGameData.Instance.skipIntro) throw new InvalidOperationException("native_skip_intro_not_selected");
             NewGameFrame<NewGameDifficultyFrame>().continueButton.onClick.Invoke();
         }
-        internal JObject VerifyNewTest()
+        internal JObject VerifyNewTest(JObject expected = null, Func<JObject> actualSelection = null)
         {
             int slot = PlayerStore.Instance.saveSlotId;
-            if (slotsBeforeNew == null || slotsBeforeNew.Contains(slot))
+            if (slot < 0 || slot == 209 || slot == 210 || slotsBeforeNew == null || slotsBeforeNew.Contains(slot))
                 throw new InvalidOperationException("new_game_did_not_create_a_new_slot");
             if (!NewGameData.Instance.skipIntro) throw new InvalidOperationException("new_game_skip_intro_verification_failed");
+            var actual = actualSelection?.Invoke();
+            if (expected != null && !JToken.DeepEquals(expected, actual))
+                return new JObject { ["status"] = "outcome_unknown", ["reason"] = "created_slot_selection_did_not_match_no_replay",
+                    ["slot_id"] = slot, ["verified"] = false, ["requested_selection"] = expected, ["selection"] = actual };
             SaveFiles.RenameSlot(slot, newTestName); SaveUIManager.InvalidateCache();
             bool named = SaveUIManager.GetPreview(slot)?.customName == newTestName;
             if (named) BindLoadedTest();
-            return new JObject { ["status"] = named ? "completed" : "outcome_unknown", ["slot_id"] = slot,
+            var result = new JObject { ["status"] = named ? "completed" : "outcome_unknown", ["slot_id"] = slot,
                 ["name"] = newTestName, ["skip_intro"] = true, ["verified"] = named,
                 ["source"] = "native_new_game_screen_buttons_and_skip_intro_checkbox" };
+            if (actual != null) result["selection"] = actual;
+            return result;
         }
         internal JObject CheckpointTest()
         {

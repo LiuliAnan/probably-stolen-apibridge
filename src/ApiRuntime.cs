@@ -20,6 +20,7 @@ namespace APIbridge
         private PlayerSurface surface = new PlayerSurface();
         private RunMemory memory;
         private readonly SaveAccess saves = new SaveAccess();
+        private readonly NewGameAccess newGame = new NewGameAccess();
         private readonly DeveloperAccess tools = new DeveloperAccess();
         private readonly SpeedAccess speed = new SpeedAccess();
         private JObject observation = new JObject { ["ready"] = false };
@@ -48,7 +49,7 @@ namespace APIbridge
             SceneManager.activeSceneChanged += SceneChanged;
             Publish();
         }
-        public void Loading() { loaded = false; waitingNewGameIdentity = false; memory = null; ResetObservation(); }
+        public void Loading() { newGame.Invalidate(); loaded = false; waitingNewGameIdentity = false; memory = null; ResetObservation(); }
         public void Loaded() { memory = new RunMemory(); surface = new PlayerSurface(); surface.RestoreMemory(memory); loaded = true; nextPublish = 0; saves.BindLoadedTest(); }
         public void NetworkUnlocked(string id) { if (Ready && !PlayerStore.Instance.devMode) surface.Network.Unlocked(id); }
         // OnNewGameStarted precedes assignment of runID/saveSlotId in REV13.
@@ -199,7 +200,12 @@ namespace APIbridge
                 ["run_memory"] = memory?.Inspect(),
                 ["load_menu_open"] = LoadGameUI.IsOpen, ["load_dialog"] = saves.Dialog(), ["speed"] = speed.Read()
             };
-            if (Ready) { state["slot_id"] = PlayerStore.Instance.saveSlotId; state["run_id"] = PlayerStore.Instance.runID; }
+            state["approved_sale_v1"] = true;
+            if (Ready)
+            {
+                state["slot_id"] = PlayerStore.Instance.saveSlotId; state["run_id"] = PlayerStore.Instance.runID;
+                state["approved_sale_test_name"] = saves.BoundTestName;
+            }
             // Reuse the serialized projection for idle heartbeats; its timestamp stays explicit.
             string payload;
             using (PerformanceMetrics.Measure("state_envelope"))
@@ -352,12 +358,25 @@ namespace APIbridge
                 case "items.move.preview": RequirePlayer(); Publish(); return surface.Workbench.Preview(args);
                 case "storage.layout":
                     RequirePlayer(); Publish(); var layout = surface.Layout.Capture(args); layout["state_version"] = stateVersion; return layout;
+                case "storage.organize.preview":
+                case "storage.organize.apply":
+                    RequirePlayer(); PublishForAction();
+                    if (!hasObservation || lastCaptureFrame != Time.frameCount) throw new InvalidOperationException("fresh_full_observation_required");
+                    return op == "storage.organize.preview"
+                        ? surface.Layout.Organizer.Preview(args, surface.Workbench, stateVersion, stopEpoch)
+                        : surface.Layout.Organizer.Apply(args, surface.Workbench, stateVersion, stopEpoch);
                 case "storage.open": RequirePlayer(); Publish(); return surface.Layout.Open(args);
                 case "storage.accepts": RequirePlayer(); Publish(); return surface.Layout.Accepts(args);
                 case "showcase.inspect": RequirePlayer(); Publish(); return surface.Retail.Inspect();
                 case "showcase.move": RequirePlayer(); Publish(); return surface.Retail.Move(args, surface.Workbench);
                 case "shop.ledger.start": RequirePlayer(); Publish(); return surface.Retail.StartLedger();
                 case "shop.ledger": RequirePlayer(); Publish(); return surface.Retail.Ledger();
+                case "water.fill":
+                case "water.drain":
+                    RequirePlayer(); PublishForAction();
+                    if (!hasObservation || args["expected_state_version"]?.Type != JTokenType.Integer ||
+                        (long)args["expected_state_version"] != stateVersion) throw new InvalidOperationException("stale_state");
+                    return surface.Workbench.Plumbing.Use(args, op == "water.fill");
                 case "water.inspect": RequirePlayer(); Publish(); return surface.Workbench.InspectWater(args);
                 case "water.close": RequirePlayer(); return surface.Workbench.CloseWater();
                 case "inspection.read": RequirePlayer(); Publish(); return surface.Workbench.Inspection.Read(args);
@@ -376,6 +395,31 @@ namespace APIbridge
                 case "trade.select": RequirePlayer(); Publish(); return surface.Trade.Select(args);
                 case "trade.buy": RequirePlayer(); Publish(); return surface.Trade.Settle(args, "buy");
                 case "trade.sell": RequirePlayer(); Publish(); return surface.Trade.Settle(args, "sell");
+                case "trade.sell.approved":
+                    RequirePlayer(); PublishForAction();
+                    if (!hasObservation || lastCaptureFrame != Time.frameCount || LoadGameUI.IsOpen || saves.DialogOpen ||
+                        memory == null || args.Count != 5 || !(args["guard"] is JObject guard) ||
+                        args["item_id"]?.Type != JTokenType.String || args["customer_id"]?.Type != JTokenType.String ||
+                        args["item_token"]?.Type != JTokenType.String || String.IsNullOrWhiteSpace((string)args["item_token"]) ||
+                        args["expected_price"]?.Type != JTokenType.Integer)
+                        throw new InvalidOperationException("approved_sale_requires_complete_fresh_observation_and_token");
+                    var saleTrade = observation["trade"] as JObject;
+                    var saleReady = saleTrade?["readiness"] as JObject;
+                    if ((bool?)saleTrade?["arrived"] != true || (bool?)saleTrade?["dialogue_active"] != false ||
+                        (bool?)saleReady?["counter_goods_complete"] != true || (bool?)saleReady?["dialogue_flow_pending"] != false)
+                        throw new InvalidOperationException("approved_sale_native_negotiation_not_ready");
+                    var saleStore = PlayerStore.Instance;
+                    int saleSlot = saleStore.saveSlotId;
+                    string saleName = saves.BoundTestName;
+                    if (saleName == null || SaveUIManager.GetPreview(saleSlot)?.customName != saleName)
+                        throw new InvalidOperationException("approved_sale_test_name_changed");
+                    return surface.Trade.Settle(args, "sell", (row, cash, price) => ApprovedSaleGuard.Verify(guard,
+                        new JObject { ["slot_id"] = saleSlot, ["run_id"] = saleStore.runID, ["stop_epoch"] = stopEpoch,
+                            ["lineage"] = memory.Data?["lineage"]?.DeepClone(), ["identity_scope"] = observation["identity_scope"]?.DeepClone(),
+                            ["test_name"] = saleName, ["day"] = StoreStation.Instance.dayCounter,
+                            ["cash"] = cash, ["rent"] = saleStore.isPayingMortgage ? saleStore.mortgageWeeklyPayment :
+                                saleStore.IsPropertyPaid ? 0 : saleStore.GetRentValue(),
+                            ["label"] = row["label"].DeepClone(), ["count"] = row["count"].DeepClone() }, Now(), price));
                 case "trade.wholesale": RequirePlayer(); Publish(); return surface.Trade.Settle(args, "wholesale");
                 case "trade.order_deliver": RequirePlayer(); Publish(); return surface.Trade.DeliverOrder(args);
                 case "shop.control": RequirePlayer(); Publish(); return surface.Trade.Control(args);
@@ -431,9 +475,19 @@ namespace APIbridge
                     Begin(60, () => saves.PollLoad(Ready));
                     return null;
                 case "saves.duplicate": RequireDev(); return saves.Duplicate((int)args["slot_id"], (string)args["name"]);
+                case "saves.new_options":
+                    if (args.Count != 0) throw new ArgumentException("new_options_takes_no_arguments");
+                    return newGame.Options(stopEpoch);
                 case "saves.new_test":
-                    RequireDev(); saves.NewTest((string)args["name"]);
-                    Begin(60, () => Ready ? saves.VerifyNewTest() : null); return null;
+                    RequireDev();
+                    if (args.Count == 1 && args["name"]?.Type == JTokenType.String)
+                    {
+                        saves.NewTest((string)args["name"]);
+                        Begin(60, () => Ready ? saves.VerifyNewTest() : null); return null;
+                    }
+                    var selection = newGame.Validate(args, stopEpoch);
+                    saves.NewTest((string)args["name"], () => newGame.Start(selection));
+                    Begin(60, () => Ready ? saves.VerifyNewTest(selection, NewGameAccess.ActualSelection) : null); return null;
                 case "developer.console.catalog": RequireDev(); return tools.ConsoleCatalog();
                 case "developer.console.execute": RequireDev(); return tools.Console(args);
                 case "developer.f9.open": RequireDev(); RequireReady(); return tools.Open();
@@ -508,7 +562,7 @@ namespace APIbridge
         private static bool PassiveRequest(JObject request)
         {
             string op = (string)request["operation"];
-            return op == "performance.inspect" || op == "performance.reset" ||
+            return op == "performance.inspect" || op == "performance.reset" || op == "saves.new_options" ||
                 (op == "state.query" && LightCapture(request["args"] as JObject));
         }
 
@@ -571,11 +625,11 @@ namespace APIbridge
         {
             return new JObject { ["mod_id"] = ModEntry.Id, ["version"] = ModEntry.Version,
                 ["light_state_query"] = true, ["light_state_resources"] = new JArray("finance", "run", "shop"),
-                ["operations"] = new JArray("performance.inspect", "performance.reset", "developer.power.blackout", "persistence.inspect", "persistence.fork", "items.identities", "capabilities.list", "state.query", "items.detail", "items.targets", "items.use", "items.move", "water.inspect", "water.close", "developer.water.prepare", "machines.inspect", "saves.list", "saves.inspect", "saves.open", "saves.close", "saves.load", "saves.confirm", "saves.duplicate", "saves.new_test",
+                ["operations"] = new JArray("performance.inspect", "performance.reset", "developer.power.blackout", "persistence.inspect", "persistence.fork", "items.identities", "capabilities.list", "state.query", "items.detail", "items.targets", "items.use", "items.move", "water.inspect", "water.close", "water.fill", "water.drain", "developer.water.prepare", "machines.inspect", "saves.list", "saves.inspect", "saves.open", "saves.close", "saves.load", "saves.confirm", "saves.duplicate", "saves.new_test", "saves.new_options",
                     "developer.console.catalog", "developer.console.execute", "developer.f9.open", "developer.f9.catalog", "developer.f9.execute", "developer.ui", "developer.ui.action", "developer.close_windows",
                     "speed.get", "speed.set", "speed.restore", "speed.measure", "action.execute", "application.quit", "trade.order_deliver",
-                    "trade.inspect", "trade.appraisal.inspect", "trade.appraisal.quote", "trade.appraisal.submit", "trade.appraisal.cancel", "trade.barter.inspect", "trade.barter.quote", "trade.barter.submit", "trade.barter.cancel", "trade.barter.select", "trade.stage", "trade.select", "trade.buy", "trade.sell", "trade.wholesale", "shop.control", "shop.report", "developer.trade.enqueue", "developer.inspection.samples", "inspection.read", "inspection.close",
-                    "storage.layout", "storage.open", "storage.accepts", "items.move.preview", "showcase.inspect", "showcase.move", "shop.ledger.start", "shop.ledger", "shop.recover_open_ui", "business.inspect", "documents.inspect", "documents.control", "knowledge.read", "bridge.stop", "bridge.resume",
+                    "trade.inspect", "trade.appraisal.inspect", "trade.appraisal.quote", "trade.appraisal.submit", "trade.appraisal.cancel", "trade.barter.inspect", "trade.barter.quote", "trade.barter.submit", "trade.barter.cancel", "trade.barter.select", "trade.stage", "trade.select", "trade.buy", "trade.sell", "trade.sell.approved", "trade.wholesale", "shop.control", "shop.report", "developer.trade.enqueue", "developer.inspection.samples", "inspection.read", "inspection.close",
+                    "storage.layout", "storage.open", "storage.accepts", "storage.organize.preview", "storage.organize.apply", "items.move.preview", "showcase.inspect", "showcase.move", "shop.ledger.start", "shop.ledger", "shop.recover_open_ui", "business.inspect", "documents.inspect", "documents.control", "knowledge.read", "bridge.stop", "bridge.resume",
                     "network.inspect", "network.select", "network.tab", "network.dial", "network.phone", "network.close", "network.purchase", "developer.network.prepare", "developer.test.checkpoint",
                     "marketplace.inspect", "marketplace.open", "marketplace.close", "marketplace.quote", "marketplace.cancel", "marketplace.deliver", "developer.marketplace.prepare",
                     "afterhours.inspect", "afterhours.open", "afterhours.confirm_departure", "afterhours.choose_bag", "afterhours.close_map", "afterhours.select", "afterhours.travel", "afterhours.return", "afterhours.confirm_return",

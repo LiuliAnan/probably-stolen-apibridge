@@ -56,9 +56,10 @@ performance.inspect无参数，返回有界帧间隔、主线程阶段耗时及�
 | items.detail | item_id，可选 item_token | 当前暴露物品的普通原版提示、物品行、来源与有效性；过期 token 拒绝 |
 | items.targets | item_id、target_item_id，可选对应 item_token/target_item_token | 查询原版物品及行为管理器是否允许这次工具使用 |
 | items.use | 同上 | 按原版顺序执行工具/倒液；返回前后提示、数量和可用扫描结果；invoked 需按领域复核 |
-| items.move | item_id、container_id，可选 item_token、container_token、count、pose | 原版选槽搬运；核对相关实例及两端数量；同库存整理需要 pose |
+| items.move | item_id、container_id，可选 item_token、container_token、count、pose | 原版选槽搬运；核对相关实例及两端数量；手动同库存搬位需要 pose |
 | items.move.preview | 同 items.move | 执行前原版选槽预检；要求相关窗口暴露，不产生搬运；正式移动会再次检查 |
 | storage.layout | 可选 container_id、container_token | 实时自有库存、格子/单槽、每件实际占格及同源文本XY图；关闭窗口和遮挡均可读取 |
+| storage.organize.preview / storage.organize.apply | 前者 `container_id`、可选 `mode`；后者 `plan_token`、`confirm:true` | 检查指定自有库存页能否原版整理；确认后调用游戏自带的整页排序；[开局与库存整理 API](api/START-STORAGE-API.zh-CN.md) |
 | storage.accepts | item_id、container_id，可选 count、pose | 不开窗口查询具体物品的原版标签/类型、容量与落位准入；只表示当前快照，操作前重新验证 |
 | storage.open | item_id，可选 item_token、open=true | 原版打开/关闭容器；打开目标必须当前可操作，关闭后库存读取继续有效 |
 | showcase.inspect | 无 | 实时展示柜商品、空柜状态、当前实际显示的顾客信息及原版吸客模型 |
@@ -69,6 +70,8 @@ performance.inspect无参数，返回有界帧间隔、主线程阶段耗时及�
 | power.inspect | item_id，可选 item_token | 普通显示电量、转换器开关/费率/当前服务条件；阵列原版邻接 |
 | water.inspect | item_id，可选 item_token | 已实际对该物品使用水质扫描仪且面板仍打开时，刷新并读取原版检测内容 |
 | water.close | 无 | 原版关闭扫描面板，同时清除当前扫描绑定 |
+| water.fill | item_id、item_token、expected_state_version | 将单个可达的自有液体容器在原版水龙头补满；须已解锁并能操作水龙头 |
+| water.drain | item_id、item_token、expected_state_version | 将单个可达的自有液体容器在原版排水口一次性倒空，不支持部分排液 |
 | action.execute | action_id、expected_state_version，可选字符串 value | 从当前 actions 中选择；执行前重验；有领域校验则等待结果，其余返回 invoked |
 
 资源：`all / items / containers / stored_items / stored_containers / inventory / windows / texts / actions / finance / run / shop / last_inspection / displayed_evidence`。
@@ -77,7 +80,7 @@ performance.inspect无参数，返回有界帧间隔、主线程阶段耗时及�
 
 `storage.layout` 坐标原点为左上，x向右、y向下；物品先局部X镜像，再原版0..3旋转，最后平移。`occupied_cells` 通过原版 `ForwardTransform` 计算，透明格不占用；`cells` 为 empty/occupied/blocked，只有实际读取不完整才可 unknown，窗口关闭/遮挡本身不导致 unknown。`xy_text` 与结构化数据同源，以空格分列；`.`空、`#`禁用、legend符号对应独立实例。单槽以独立 container_id 表达，owner_item_ids 指向所属箱子/机器。没有箱中套箱操作；材料夹、机器区和其他专用容器遵循各自原版准入。`storage.accepts` 读取原版判断结果，不导出物品内部全标签，也不为不匹配物品修改规则。
 
-财务包括现金、租金及倒计时、贷款及计数、产权、按揭；进度包括槽位、天数、难度、开局、无尽模式、记录版本/保存时间；店铺包括电力、垃圾和未保险计数。时间字段为空时不推断已保存。文字属于当前已显示内容，不能把未分类文字当作已验证承诺或检测词条。
+财务包括现金、租金及倒计时、贷款及计数、产权、按揭；进度包括槽位、天数、难度、开局、当前初始特性 ID、跳过开场状态、无尽模式、记录版本/保存时间；店铺包括电力、垃圾和未保险计数。时间字段为空时不推断已保存。文字属于当前已显示内容，不能把未分类文字当作已验证承诺或检测词条。
 
 对象编号与 token 按当前会话/观察代次有效，重新载档、Dev Mode 切换或对象内容变化后应重新查询。正常观察排除开发窗口。原版 Dev Mode 会暴露隐藏答案，因此开启时 state.query 返回 unavailable，items.detail/action.execute 拒绝；关闭后重新建立观察身份。
 
@@ -103,11 +106,12 @@ performance.inspect无参数，返回有界帧间隔、主线程阶段耗时及�
 | saves.load | slot_id | 完整性预检查拒绝损坏；选择原版槽位并保留实际版本/语言提示；完成时核对requested_slot/actual_slot/run_id/verified |
 | saves.confirm | accept: bool（必需） | 只处理当前一条原版提示；若出现下一条仍awaiting_confirmation，另行显式选择；不自动确认或续跑任务 |
 | saves.duplicate | slot_id、name（1..48字符） | 原版复制并核对名称；要求开发功能启用 |
-| saves.new_test | name（以 APIbridge-test 开头，最多48字符） | 要求开发功能；原版新游戏各屏继续按钮→勾选跳过开场→开始→核对新槽位并命名 |
+| saves.new_options | 无 | 主菜单读取原版开局、初始特性、难度与当次 `options_token`；不开始新档 |
+| saves.new_test | `name`，可选配置模式（见分册） | 要求开发功能；仍支持默认开局；配置模式确认后走原版选项并核对实际档案 |
 
 载入等待使用真实时间，最长 60 秒。返回awaiting_confirmation时先查看dialog或saves.inspect；用saves.confirm显式accept/cancel。每次确认后如仍awaiting_confirmation，下一条需再次选择，不能重发saves.load。heartbeat的load_dialog.open优先于残留Ready投影；游戏载入成功也不自动resume旧任务。
 
-每次新建验收游戏均使用 saves.new_test 的“跳过开场”，避免导师及打字机教程。该入口使用原版默认开局/难度选择；首次跳过开场警告属于本次明确操作，由原版确认回调接受。不对已有游戏强改剧情或全局自动关闭对话。
+每次新建验收游戏均使用 saves.new_test 的“跳过开场”，避免导师及打字机教程。只传 `name` 时使用原版默认选项；要指定开局、特性和难度，先调用 `saves.new_options`，再执行[配置模式](api/START-STORAGE-API.zh-CN.md)。首次跳过开场警告属于本次明确操作，由原版确认回调接受。不对已有游戏强改剧情或全局自动关闭对话。
 
 ## 开发功能
 

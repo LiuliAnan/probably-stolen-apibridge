@@ -48,6 +48,8 @@ namespace APIbridge
                         ["day_counter"] = station == null ? JValue.CreateNull() : new JValue(station.dayCounter),
                         ["difficulty_id"] = store.difficultyId,
                         ["start_scenario_id"] = store.startScenarioId,
+                        ["starting_perk_ids"] = NewGameAccess.PerkIds(store),
+                        ["skip_intro"] = store.skipIntro,
                         ["endless_mode"] = store.endlessMode,
                         ["save_version_recorded"] = store.saveVersion,
                         ["last_save_time_recorded"] = store.lastSaveTime == DateTime.MinValue ? JValue.CreateNull() : new JValue(store.lastSaveTime.ToString("o", CultureInfo.InvariantCulture))
