@@ -3,7 +3,7 @@
   <ID>apibridge</ID>
   <Name>APIbridge · 开发版</Name>
   <Author>开发署名待确认</Author>
-  <ModVersion>0.17.4</ModVersion>
+  <ModVersion>0.17.7</ModVersion>
   <Description>本机结构化查询、存档选择、F8/F9 开发工具及 Speed Up 配置控制。测试操作可能改变当前存档。</Description>
   <GameVersions><Version>0.46D</Version></GameVersions>
   <Prerequisites />

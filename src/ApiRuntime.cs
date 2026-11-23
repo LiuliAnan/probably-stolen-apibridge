@@ -20,6 +20,7 @@ namespace APIbridge
         private PlayerSurface surface = new PlayerSurface();
         private RunMemory memory;
         private readonly SaveAccess saves = new SaveAccess();
+        private readonly NewGameAccess newGame = new NewGameAccess();
         private readonly DeveloperAccess tools = new DeveloperAccess();
         private readonly SpeedAccess speed = new SpeedAccess();
         private JObject observation = new JObject { ["ready"] = false };
@@ -48,7 +49,7 @@ namespace APIbridge
             SceneManager.activeSceneChanged += SceneChanged;
             Publish();
         }
-        public void Loading() { loaded = false; waitingNewGameIdentity = false; memory = null; ResetObservation(); }
+        public void Loading() { newGame.Invalidate(); loaded = false; waitingNewGameIdentity = false; memory = null; ResetObservation(); }
         public void Loaded() { memory = new RunMemory(); surface = new PlayerSurface(); surface.RestoreMemory(memory); loaded = true; nextPublish = 0; saves.BindLoadedTest(); }
         public void NetworkUnlocked(string id) { if (Ready && !PlayerStore.Instance.devMode) surface.Network.Unlocked(id); }
         // OnNewGameStarted precedes assignment of runID/saveSlotId in REV13.
@@ -352,12 +353,25 @@ namespace APIbridge
                 case "items.move.preview": RequirePlayer(); Publish(); return surface.Workbench.Preview(args);
                 case "storage.layout":
                     RequirePlayer(); Publish(); var layout = surface.Layout.Capture(args); layout["state_version"] = stateVersion; return layout;
+                case "storage.organize.preview":
+                case "storage.organize.apply":
+                    RequirePlayer(); PublishForAction();
+                    if (!hasObservation || lastCaptureFrame != Time.frameCount) throw new InvalidOperationException("fresh_full_observation_required");
+                    return op == "storage.organize.preview"
+                        ? surface.Layout.Organizer.Preview(args, surface.Workbench, stateVersion, stopEpoch)
+                        : surface.Layout.Organizer.Apply(args, surface.Workbench, stateVersion, stopEpoch);
                 case "storage.open": RequirePlayer(); Publish(); return surface.Layout.Open(args);
                 case "storage.accepts": RequirePlayer(); Publish(); return surface.Layout.Accepts(args);
                 case "showcase.inspect": RequirePlayer(); Publish(); return surface.Retail.Inspect();
                 case "showcase.move": RequirePlayer(); Publish(); return surface.Retail.Move(args, surface.Workbench);
                 case "shop.ledger.start": RequirePlayer(); Publish(); return surface.Retail.StartLedger();
                 case "shop.ledger": RequirePlayer(); Publish(); return surface.Retail.Ledger();
+                case "water.fill":
+                case "water.drain":
+                    RequirePlayer(); PublishForAction();
+                    if (!hasObservation || args["expected_state_version"]?.Type != JTokenType.Integer ||
+                        (long)args["expected_state_version"] != stateVersion) throw new InvalidOperationException("stale_state");
+                    return surface.Workbench.Plumbing.Use(args, op == "water.fill");
                 case "water.inspect": RequirePlayer(); Publish(); return surface.Workbench.InspectWater(args);
                 case "water.close": RequirePlayer(); return surface.Workbench.CloseWater();
                 case "inspection.read": RequirePlayer(); Publish(); return surface.Workbench.Inspection.Read(args);
@@ -431,9 +445,19 @@ namespace APIbridge
                     Begin(60, () => saves.PollLoad(Ready));
                     return null;
                 case "saves.duplicate": RequireDev(); return saves.Duplicate((int)args["slot_id"], (string)args["name"]);
+                case "saves.new_options":
+                    if (args.Count != 0) throw new ArgumentException("new_options_takes_no_arguments");
+                    return newGame.Options(stopEpoch);
                 case "saves.new_test":
-                    RequireDev(); saves.NewTest((string)args["name"]);
-                    Begin(60, () => Ready ? saves.VerifyNewTest() : null); return null;
+                    RequireDev();
+                    if (args.Count == 1 && args["name"]?.Type == JTokenType.String)
+                    {
+                        saves.NewTest((string)args["name"]);
+                        Begin(60, () => Ready ? saves.VerifyNewTest() : null); return null;
+                    }
+                    var selection = newGame.Validate(args, stopEpoch);
+                    saves.NewTest((string)args["name"], () => newGame.Start(selection));
+                    Begin(60, () => Ready ? saves.VerifyNewTest(selection, NewGameAccess.ActualSelection) : null); return null;
                 case "developer.console.catalog": RequireDev(); return tools.ConsoleCatalog();
                 case "developer.console.execute": RequireDev(); return tools.Console(args);
                 case "developer.f9.open": RequireDev(); RequireReady(); return tools.Open();
@@ -508,7 +532,7 @@ namespace APIbridge
         private static bool PassiveRequest(JObject request)
         {
             string op = (string)request["operation"];
-            return op == "performance.inspect" || op == "performance.reset" ||
+            return op == "performance.inspect" || op == "performance.reset" || op == "saves.new_options" ||
                 (op == "state.query" && LightCapture(request["args"] as JObject));
         }
 
@@ -571,11 +595,11 @@ namespace APIbridge
         {
             return new JObject { ["mod_id"] = ModEntry.Id, ["version"] = ModEntry.Version,
                 ["light_state_query"] = true, ["light_state_resources"] = new JArray("finance", "run", "shop"),
-                ["operations"] = new JArray("performance.inspect", "performance.reset", "developer.power.blackout", "persistence.inspect", "persistence.fork", "items.identities", "capabilities.list", "state.query", "items.detail", "items.targets", "items.use", "items.move", "water.inspect", "water.close", "developer.water.prepare", "machines.inspect", "saves.list", "saves.inspect", "saves.open", "saves.close", "saves.load", "saves.confirm", "saves.duplicate", "saves.new_test",
+                ["operations"] = new JArray("performance.inspect", "performance.reset", "developer.power.blackout", "persistence.inspect", "persistence.fork", "items.identities", "capabilities.list", "state.query", "items.detail", "items.targets", "items.use", "items.move", "water.inspect", "water.close", "water.fill", "water.drain", "developer.water.prepare", "machines.inspect", "saves.list", "saves.inspect", "saves.open", "saves.close", "saves.load", "saves.confirm", "saves.duplicate", "saves.new_test", "saves.new_options",
                     "developer.console.catalog", "developer.console.execute", "developer.f9.open", "developer.f9.catalog", "developer.f9.execute", "developer.ui", "developer.ui.action", "developer.close_windows",
                     "speed.get", "speed.set", "speed.restore", "speed.measure", "action.execute", "application.quit", "trade.order_deliver",
                     "trade.inspect", "trade.appraisal.inspect", "trade.appraisal.quote", "trade.appraisal.submit", "trade.appraisal.cancel", "trade.barter.inspect", "trade.barter.quote", "trade.barter.submit", "trade.barter.cancel", "trade.barter.select", "trade.stage", "trade.select", "trade.buy", "trade.sell", "trade.wholesale", "shop.control", "shop.report", "developer.trade.enqueue", "developer.inspection.samples", "inspection.read", "inspection.close",
-                    "storage.layout", "storage.open", "storage.accepts", "items.move.preview", "showcase.inspect", "showcase.move", "shop.ledger.start", "shop.ledger", "shop.recover_open_ui", "business.inspect", "documents.inspect", "documents.control", "knowledge.read", "bridge.stop", "bridge.resume",
+                    "storage.layout", "storage.open", "storage.accepts", "storage.organize.preview", "storage.organize.apply", "items.move.preview", "showcase.inspect", "showcase.move", "shop.ledger.start", "shop.ledger", "shop.recover_open_ui", "business.inspect", "documents.inspect", "documents.control", "knowledge.read", "bridge.stop", "bridge.resume",
                     "network.inspect", "network.select", "network.tab", "network.dial", "network.phone", "network.close", "network.purchase", "developer.network.prepare", "developer.test.checkpoint",
                     "marketplace.inspect", "marketplace.open", "marketplace.close", "marketplace.quote", "marketplace.cancel", "marketplace.deliver", "developer.marketplace.prepare",
                     "afterhours.inspect", "afterhours.open", "afterhours.confirm_departure", "afterhours.choose_bag", "afterhours.close_map", "afterhours.select", "afterhours.travel", "afterhours.return", "afterhours.confirm_return",

@@ -10,7 +10,8 @@ namespace APIbridge
     internal sealed class LayoutAccess
     {
         private readonly ItemSurface items;
-        internal LayoutAccess(ItemSurface surface) { items = surface; }
+        internal StorageOrganizer Organizer { get; }
+        internal LayoutAccess(ItemSurface surface) { items = surface; Organizer = new StorageOrganizer(items, this); }
         internal static JArray Cells(GridShape shape)
         {
             var cells = new JArray();
@@ -43,6 +44,15 @@ namespace APIbridge
                         ["count"] = child.Key.unitCount, ["pose"] = child.Value["shape"].DeepClone(), ["occupied_cells"] = cells });
                     legend.Add(new JObject { ["symbol"] = symbol, ["item_id"] = id, ["label"] = child.Value["label"].DeepClone() });
                 }
+                string organizationArea = StorageOrganizer.Area(inv);
+                if (organizationArea == null && grid != null && row["owner_item_ids"] is JArray owners && owners.Count == 1)
+                {
+                    string ownerId = (string)owners[0];
+                    var owner = items.StoredItems.FirstOrDefault(i => (string)i.Value["item_id"] == ownerId).Key;
+                    organizationArea = StorageOrganizer.BayArea(owner, grid, out int tab);
+                    if (organizationArea != null) row["organization_tab_index"] = tab;
+                }
+                if (organizationArea != null) row["organization_area"] = organizationArea;
                 row["items"] = pieces; row["legend"] = legend;
                 row["coordinate_system"] = "native_zero_based_x_right_y_down_mirror_local_x_before_rotation";
                 if (grid != null)

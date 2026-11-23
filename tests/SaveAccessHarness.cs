@@ -133,6 +133,22 @@ class SaveAccessHarness
         try { saves.Confirm(true); throw new Exception("native failure expected"); }
         catch (System.Reflection.TargetInvocationException) { Check(OperationBoundary.Invoked, "post-invocation failure remains possible effect"); }
         saves.Close(); Check(saves.ExpectedSlot == -1 && !LoadGameUI.IsOpen, "close resets expected slot");
+        // New-game selection is verified before the existing save-rename boundary.
+        var intended = new JObject { ["scenario_id"] = "water_merchant", ["perk_ids"] = new JArray("saving") };
+        var wrong = new JObject { ["scenario_id"] = "apprentice", ["perk_ids"] = new JArray() };
+        int configuredInvocations = 0, beforeRename = SaveFiles.Mutations;
+        Reject(() => saves.NewTest("ordinary-save", () => configuredInvocations++), "named_APIbridge_test_save_required_max_48");
+        Check(configuredInvocations == 0, "invalid name never enters new-game callbacks");
+        saves.NewTest("APIbridge-test-configured", () => configuredInvocations++);
+        NewGameData.Instance.skipIntro = true;
+        Reject(() => saves.VerifyNewTest(intended, () => intended), "new_game_did_not_create_a_new_slot");
+        PlayerStore.Instance.saveSlotId = 290;
+        var mismatch = saves.VerifyNewTest(intended, () => wrong);
+        Check((string)mismatch["status"] == "outcome_unknown" && !(bool)mismatch["verified"] && SaveFiles.Mutations == beforeRename,
+            "wrong native selection remains unknown and is not renamed as verified");
+        var configured = saves.VerifyNewTest(intended, () => (JObject)intended.DeepClone());
+        Check(configuredInvocations == 1 && (bool)configured["verified"] && JToken.DeepEquals(configured["selection"], intended) &&
+            SaveFiles.Mutations == beforeRename + 1, "new slot and exact selection are verified before naming");
         Console.WriteLine("PASS " + assertions + " native save boundary assertions");
     }
 }

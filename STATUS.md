@@ -1,9 +1,14 @@
-# 当前状态 · APIbridge 0.17.4
+# 当前状态 · APIbridge 0.17.7
 
-适用范围：本机 *Probably Stolen* **100-REV13**；下表按各报告实际验证过的构建记载，不能将不同版本的历史结果合并为一次全量验收。
+独立 Mod 适用范围：本机 *Probably Stolen* **100-REV13**；下表按各报告实际验证过的构建记载，不能将不同版本的历史结果合并为一次全量验收。
+
+独立分支重建的 DLL SHA-256 为 `D476DF810CAA8B0CA3C8433776F321A422A8545302A00BE97B3D6AD0AD106502`，与原版库存整理专项实机使用的 DLL 字节一致。本次分支整理未重新启动游戏或运行官方扫描。
 
 | 范围 | 结论与证据 |
 |---|---|
+| 原版库存整理 | 0.17.7：[接口手册](docs/api/START-STORAGE-API.zh-CN.md) · [专项验收](docs/validation/NATIVE-STORAGE-SORT-VALIDATION-20261120.zh-CN.md)。已替换旧的逐件搬位；主仓、后方库存、普通储藏区通过实机与冷载。 |
+| 自选开局与初始特性 | 0.17.6：[专项验收](docs/validation/START-STORAGE-VALIDATION-20261120.zh-CN.md)。原版水商、非默认难度与三项特性冷载一致；该报告的旧库存搬位证据仅作历史追溯。 |
+| 水龙头／排水口 | 0.17.5：[专项验收](docs/validation/PLUMBING-VALIDATION-20261120.zh-CN.md)。沟渠水和铁锈水各自接满 25 mL 量筒再排空；普通水瓶补满再排空。冷载核对同一容器。尚无此版本的 GitHub 预发布包。 |
 | 全量观察 | 0.17.4：[性能 P2](docs/PERFORMANCE-P2-VALIDATION-20261120.zh-CN.md) 重库存完整采集 p95 三轮中位数从 118.02 降至 66.19 ms（−43.9%）；每 30 秒超过 50 ms 的帧从 49 降到 19–22。采集次数未下降，仍有长帧。 |
 | 轻查询 | 0.17.3 引入显式 `finance`、`run`、`shop` 快路：[P0/P1 验收](docs/PERFORMANCE-P0-P1-VALIDATION-20261120.zh-CN.md)。0.17.4 专项复验保持零完整采集，不授权动作。 |
 | 普通经营、市场和原版恢复 | 0.17.1：[S7 验收](docs/validation/S7-VALIDATION-20261119.zh-CN.md)与[能力表](docs/validation/S7-CAPABILITIES.zh-CN.md)记录普通三日、跨周、人脉解锁、市场委托以及冷载核对。仅覆盖声明的代表场景。 |

@@ -35,9 +35,38 @@
 
 液体转移的原版操作没有任意毫升输入：空滴管从目标吸液，非空滴管/普通倾倒按自身容量与剩余空间决定整次转移。`amount_ml` 是本次完整转移的核对条件，不能强行设定任意剂量；不相符在执行前拒绝。已验证5mL滴管和25mL量筒。成分变化后重新使用真实扫描工具核对，不通过转移接口提供未检测成分。
 
+## 水龙头与排水口（0.17.5）
+
+| 操作 | 原版效果 |
+|---|---|
+| `water.fill` | 用水龙头把容器补满，容器可以已装部分液体。需在人脉系统解锁原版供水；游戏决定水源、水质及容器自身过滤行为。已满时拒绝。 |
+| `water.drain` | 用排水口清空容器内的全部液体；液体不可回收，容器保留。已空时拒绝。 |
+
+两者只接受 `item_id`、`item_token` 和 `expected_state_version`。从同一次新的完整 `state.query` 的 `items` 结果取 `item_id`、`observation.token` 及回执中的 `state_version`；水龙头或排水口也须在当前界面可达，不需要传设施的 ID。只支持原版允许施用的单个自有容器（不是堆叠）、普通游戏模式；不接受 `amount_ml`，也不会自动开窗、解锁或购买供水。满／空判断在执行当下用原版规则。接到的水不等于净水，水质需另外实际检测。
+
+```python
+from host.client import Bridge
+
+b = Bridge()
+r = b.call('state.query', {'resource': 'items', 'limit': 2048})
+assert r['status'] == 'completed' and r['data']['available']
+q = r['data']
+# selected_item_id 是要用的容器实例 item_id，而不是储物格 ID。
+row = next(x for x in q['data'] if x['item_id'] == selected_item_id)
+receipt = b.call('water.fill', {
+    'item_id': row['item_id'],
+    'item_token': row['observation']['token'],
+    'expected_state_version': q['state_version'],
+})
+```
+
+确认要排空时，重新查快照并用同样的参数调用 `water.drain`。`completed` 且 `verified:true` 才表示同一容器已接满或排空。量具回执额外含 `before_ml`、`after_ml`、`transferred_ml`；普通水瓶可用 `items.detail` 查看原版显示的容量文字。回执不提供成分或纯度。若收到 `stale_state` 或 `stale_item_token`，重新观察后决定是否操作；超时或 `outcome_unknown` 只核查原 `request_id` 和容器状态，不换 ID 重做。详见[实机验收](../validation/PLUMBING-VALIDATION-20261120.zh-CN.md)。
+
+## 其他物品操作与安全边界
+
 维修、扩容、开锁、提取模组继续使用 `items.use`，由真实工具/材料与原版目标规则控制。`inventory_delta` 含自有普通库存的 created/removed/changed，用于核对耗材和结果；`invoked` 仅代表已调用，须按结果完成验收。机器模组装卸使用 `storage.open`、`machines.inspect` 的 modules 容器和 `items.move`，维持槽位准入。锁箱内物品只有原版解锁后才能获得完整信息。
 
-所有消费、随机加工、支付或确认遇到超时/`outcome_unknown` 均先查询原 request_id，禁止换ID重复执行。普通会话任务允许 tools/labels/liquid，开发准备不在任务白名单。`bridge.stop`和游戏DevMode开启时正常接口停止。
+所有消费、随机加工、支付或确认遇到超时/`outcome_unknown` 均先查询原 request_id，禁止换ID重复执行。普通会话任务允许 tools/labels/liquid/water，开发准备不在任务白名单。`bridge.stop`和游戏DevMode开启时正常接口停止。
 
 ## 开发验收与固定场景
 
