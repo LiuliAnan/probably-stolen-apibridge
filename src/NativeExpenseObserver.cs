@@ -147,6 +147,26 @@ namespace APIbridge
                 __instance.temporaryRent == 0 && __instance.dayUntilRent == 7);
         }
     }
+    // Exact cash-buyout callback, separate from the final mortgage instalment and rent.
+    [HarmonyPatch(typeof(PlayerStore), nameof(PlayerStore.BuyOutStore))]
+    internal static class CashBuyoutObservation
+    {
+        internal static void Prefix(PlayerStore __instance, out NativeExpenseObserver.Stamp __state)
+        {
+            __state = null;
+            if (__instance != PlayerStore.Instance || __instance.IsPropertyPaid || __instance.isPayingMortgage) return;
+            int cost = __instance.GetStoreBuyPrice();
+            if (cost > 0 && __instance.GetCash() >= cost)
+                __state = NativeExpenseObserver.Before("property_purchase", cost);
+        }
+
+        internal static void Postfix(PlayerStore __instance, NativeExpenseObserver.Stamp __state)
+        {
+            if (__state == null || __instance != PlayerStore.Instance || __instance.GetCash() == __state.Cash) return;
+            NativeExpenseObserver.After(__state, true, "native_PlayerStore_BuyOutStore_exact_wallet_debit_and_ownership",
+                __instance.IsPropertyPaid && !__instance.isPayingMortgage && !__instance.IsPayingRent());
+        }
+    }
     [HarmonyPatch(typeof(PlayerStore), nameof(PlayerStore.TakeMortgage))]
     internal static class MortgageDownPaymentObservation
     {

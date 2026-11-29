@@ -104,16 +104,17 @@ namespace APIbridge
             long vendingCash = vendingCollections.Sum(t => (long)t["collected"]);
             long converterCost = verified.Where(t => (string)t["mode"] == "daytime_converter_cost").Sum(t => (long)t["price"]);
             long rentCost = verified.Where(t => (string)t["mode"] == "rent_payment").Sum(t => (long)t["price"]);
+            long propertyCost = verified.Where(t => (string)t["mode"] == "property_purchase").Sum(t => (long)t["price"]);
             long mortgageCost = verified.Where(t => (string)t["mode"] == "mortgage_down_payment" || (string)t["mode"] == "mortgage_payment").Sum(t => (long)t["price"]);
             long storyLoanDelta = -verified.Where(t => (string)t["mode"] == "georgio_loan_given" || (string)t["mode"] == "georgio_loan_repaid").Sum(t => (long)t["price"]);
             long promotionCost = verified.Where(t => (string)t["mode"] == "appraisal_promotion_cost").Sum(t => (long)t["price"]);
             long inspectionFine = verified.Where(t => (string)t["mode"] == "inspection_fine").Sum(t => (long)t["price"]);
-            long actual = PlayerStore.Instance.GetCash(), expected = openingCash + sales + marketplaceIncome + appraisalFees - purchases - networkCost + cycleDelta + vendingCash - converterCost - rentCost - mortgageCost + storyLoanDelta - promotionCost - inspectionFine;
+            long actual = PlayerStore.Instance.GetCash(), expected = openingCash + sales + marketplaceIncome + appraisalFees - purchases - networkCost + cycleDelta + vendingCash - converterCost - rentCost - propertyCost - mortgageCost + storyLoanDelta - promotionCost - inspectionFine;
             return new JObject { ["available"] = true, ["ledger_id"] = ledgerId, ["opening_day"] = openingDay,
                 ["current_day"] = StoreStation.Instance.dayCounter, ["opening_cash"] = openingCash, ["actual_cash"] = actual,
                 ["sales_income"] = sales, ["purchases_cost"] = purchases, ["nightly_services_delta"] = serviceDelta,
                 ["appraisal_fees_income"] = appraisalFees, ["marketplace_income"] = marketplaceIncome,
-                ["daytime_converter_cost"] = converterCost, ["rent_cost"] = rentCost, ["mortgage_cost"] = mortgageCost,
+                ["daytime_converter_cost"] = converterCost, ["rent_cost"] = rentCost, ["property_purchase_cost"] = propertyCost, ["mortgage_cost"] = mortgageCost,
                 ["georgio_loan_cash_delta"] = storyLoanDelta, ["appraisal_promotion_cost"] = promotionCost, ["inspection_fine_cost"] = inspectionFine,
                 ["network_cash_cost"] = networkCost, ["network_payments"] = new JArray(networkPayments.Select(p => p.DeepClone())),
                 ["vending_collected_income"] = vendingCash, ["vending_collections"] = new JArray(vendingCollections.Select(p => p.DeepClone())),
@@ -124,7 +125,7 @@ namespace APIbridge
                 ["transactions"] = new JArray(transactions), ["nightly_services"] = new JArray(services.Select(t => t.DeepClone())),
                 ["nightly_cycles"] = new JArray(cycles.Select(t => t.DeepClone())),
                 ["persistence"] = "native_per_run_ModData_next_native_save", ["disk_commit_verified"] = false,
-                ["scope"] = "this_ledger_verified_bridge_trades_marketplace_network_native_vending_collections_observed_converter_rent_mortgage_and_current_story_settlements_inspection_fines_plus_official_sleep_cycle_cash_delta; services_are_subset_not_added_twice; stored_vending_cash_is_not_wallet_income; native_cash_requires_exact_amount_verification_no_historical_backfill; other_changes_unexplained",
+                ["scope"] = "this_ledger_verified_bridge_trades_marketplace_network_native_vending_collections_observed_converter_rent_property_mortgage_and_current_story_settlements_inspection_fines_plus_official_sleep_cycle_cash_delta; services_are_subset_not_added_twice; stored_vending_cash_is_not_wallet_income; native_cash_requires_exact_amount_verification_no_historical_backfill; other_changes_unexplained",
                 ["manual_or_autonomous_transactions"] = "not_inferred_from_cash_difference" };
         }
         internal JObject Inspect()

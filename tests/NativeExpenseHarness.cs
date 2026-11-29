@@ -20,6 +20,8 @@ public sealed class PlayerStore
     public int GetRentValue() { return rentValue + temporaryRent; }
     public void OnRentPaid() { Cash -= GetRentValue(); rentValue += 9; temporaryRent = 0; dayUntilRent = 7; }
     public int GetMortgageDownPayment() { return 20; }
+    public int GetStoreBuyPrice(bool preview = false) { return 12000; }
+    public void BuyOutStore() { Cash -= GetStoreBuyPrice(); IsPropertyPaid = true; }
     public void TakeMortgage() {}
     public void PayWeeklyMortgage() {}
     public void ModCash(int value, bool playSound = true) {}
@@ -168,6 +170,24 @@ public static class NativeExpenseHarness
         Check(stamp == null, "disabled or dev mode rent ignored");
         NativeExpenseObserver.Available = null; NativeExpenseObserver.Record = null;
         ConverterExpenseObservation.Prefix(new GameItem(), 4, out stamp); Check(stamp == null, "unloaded no capture");
+        rows.Clear(); NativeExpenseObserver.Available = () => true; NativeExpenseObserver.Record = rows.Add;
+        store.IsPropertyPaid = false; store.isPayingMortgage = false; store.Cash = 13000;
+        CashBuyoutObservation.Prefix(store, out stamp);
+        Check(stamp != null && stamp.Cost == 12000, "cash buyout captures original price");
+        store.BuyOutStore(); CashBuyoutObservation.Postfix(store, stamp);
+        Check(rows.Count == 1 && (bool)rows[0]["verified"] && (string)rows[0]["mode"] == "property_purchase" &&
+            (long)rows[0]["price"] == 12000, "cash buyout requires exact price and ownership");
+        CashBuyoutObservation.Prefix(store, out stamp);
+        Check(stamp == null, "already-owned store cannot start another buyout expense");
+        store.IsPropertyPaid = false; store.isPayingMortgage = true; store.Cash = 13000;
+        CashBuyoutObservation.Prefix(store, out stamp);
+        Check(stamp == null, "mortgage is not cash buyout");
+        store.isPayingMortgage = false;
+        CashBuyoutObservation.Prefix(store, out stamp);
+        CashBuyoutObservation.Postfix(store, stamp);
+        Check(rows.Count == 1, "no new debit means no record");
+        store.Cash -= 12000; CashBuyoutObservation.Postfix(store, stamp);
+        Check(rows.Count == 2 && !(bool)rows[1]["verified"], "debit without ownership does not reconcile");
         Console.WriteLine("PASS " + assertions + " native expense assertions");
     }
 }

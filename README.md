@@ -2,7 +2,7 @@
 
 APIbridge 是 *Probably Stolen* 的本机开发模组。它把原版界面、库存、经营和任务状态整理成结构化查询，并用原版控件执行支持的操作。游戏内 DLL 使用本地文件通信；Python 宿主可选，默认不启动网络服务、不接模型，也不需要第三方 Python 库。
 
-**当前源码版本：0.17.7。** [库存整理已改为调用游戏原版功能，并保留自选开局、初始特性和难度](docs/api/START-STORAGE-API.zh-CN.md)；0.17.5 的接水和排液也保留。适用本机游戏 **100-REV13**。独立 Mod 源码分支为 `codex/apibridge-0.17.7-mod`，不包含 MCP、路线 Agent 或外部知识库；实测范围见[当前状态](STATUS.md)。
+**当前源码版本：0.17.8 本地候选。** [新增买断结局、产权费用和营业许可权益观察](docs/validation/CASH-BUYOUT-VALIDATION-20261123.zh-CN.md)。0.17.7 的 [库存整理已改为调用游戏原版功能，并保留自选开局、初始特性和难度](docs/api/START-STORAGE-API.zh-CN.md)；0.17.5 的接水和排液也保留。适用本机游戏 **100-REV13**。候选分支为 `codex/mcp-buyout-observation`，基线为 `codex/apibridge-0.17.7-mod`，不包含 MCP、路线 Agent 或外部知识库；实测范围见[当前状态](STATUS.md)。
 
 ## 快速开始
 

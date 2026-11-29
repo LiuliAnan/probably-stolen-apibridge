@@ -14,6 +14,7 @@ namespace APIbridge
         private readonly ItemSurface items;
         internal readonly Func<UnityEngine.Component, bool> Reachable;
         internal readonly ToolAccess Tools;
+        internal readonly WaterSampleMemory WaterMemory = new WaterSampleMemory();
         internal readonly ManufacturingAccess Manufacturing;
         internal readonly ItemOperations Operations;
         internal readonly PlumbingAccess Plumbing;
@@ -81,13 +82,17 @@ namespace APIbridge
             var inventoryBefore = Operations.Snapshot();
             if (!ToolAccess.Diagnostic(source) && source.identifier != "labeler" && source.identifier != "labeler_blue")
             { Invalidate(source, "item_use_may_change_sample_retest"); Invalidate(target, "item_use_may_change_sample_retest"); }
+            var carryRemainder = WaterMemory.PrepareRemainder(source, target);
             InvokeTarget(source, target, manager);
+            carryRemainder?.Invoke();
             var scanner = WaterScannerUIManager.Instance;
             if (source.identifier == "aquascan" && scanner != null && scanner.panel != null && scanner.panel.activeInHierarchy && scanner.currentWaterContainer == target)
             { scanTool = source; scanTarget = target; scanSequence++; }
             Inspection.Bind(source, target); Tools.Bind(source, target); Operations.Bind(source, target);
             var measurement = Measurement(target); var magnifier = Inspection.Read(target);
             var diagnostic = Tools.Read(source, target); var delta = Operations.Delta(inventoryBefore);
+            if ((string)diagnostic["kind"] == "water_strip") WaterMemory.Remember(target, diagnostic);
+            if ((bool?)measurement["available"] == true) WaterMemory.Remember(target, measurement);
             Knowledge.Remember(target, "diagnostic", diagnostic); Knowledge.Remember(target, "water", measurement); Knowledge.Remember(target, "magnifier", magnifier);
             return new JObject { ["status"] = "invoked", ["source_before"] = beforeSource, ["target_before"] = beforeTarget,
                 ["source_after"] = source.IsDestroyed() ? null : Tooltip(source),
@@ -121,7 +126,7 @@ namespace APIbridge
         }
         internal JObject InspectWater(JObject args)
         {
-            var target = Item(args, ""); var result = Measurement(target); Knowledge.Remember(target, "water", result); return result;
+            var target = Item(args, ""); var result = Measurement(target); WaterMemory.Remember(target, result); Knowledge.Remember(target, "water", result); return result;
         }
         internal JObject CloseWater()
         {

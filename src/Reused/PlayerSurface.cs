@@ -64,9 +64,12 @@ namespace APIbridge
         {
             lastInspection = inventorySurface.Inspect(id, token);
             var result = (JObject)lastInspection.DeepClone();
-            result["water_measurement"] = Workbench.Measurement(inventorySurface.Resolve(id, token));
-            result["magnifier"] = Workbench.Inspection.Read(inventorySurface.Resolve(id, token));
-            result["appearance"] = Workbench.Knowledge.Appearance(inventorySurface.Resolve(id, token));
+            var item = inventorySurface.Resolve(id, token);
+            result["water_measurement"] = Workbench.Measurement(item);
+            result["water_appearance"] = WaterAppearance.Read(item, (string)result["text"]);
+            result["water_memory"] = Workbench.WaterMemory.Read(item);
+            result["magnifier"] = Workbench.Inspection.Read(item);
+            result["appearance"] = Workbench.Knowledge.Appearance(item);
             result["knowledge"] = Workbench.Knowledge.Read(new JObject { ["item_id"] = id });
             return result;
         }

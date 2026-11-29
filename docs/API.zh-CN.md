@@ -76,7 +76,17 @@ performance.inspect无参数，返回有界帧间隔、主线程阶段耗时及�
 
 资源：`all / items / containers / stored_items / stored_containers / inventory / windows / texts / actions / finance / run / shop / last_inspection / displayed_evidence`。
 
-物品信息包括本会话稳定实例编号、显示名、数量、格形/位置/朝向、容器/窗口归属、观察 token。`items.detail` 补充普通提示中已有的分类、描述、显示估值和操作说明。显示估值来自普通提示，不等于读取隐藏真实价值。兼容资源 `items/containers` 保留当前暴露操作投影；持续感知使用 `stored_items/stored_containers` 和 `storage.layout`，沿原版自有存储结构读取全部实际库存，包括关闭或遮挡的箱子、机器容器和未选中页。`action_exposed` 表示是否进入当前操作投影；关闭容器的读取身份不代表可以直接搬运。
+物品信息包括本会话稳定实例编号、显示名、数量、格形/位置/朝向、容器/窗口归属、观察 token。`items.detail` 补充普通提示中已有的分类、描述、显示估值和操作说明。显示估值来自普通提示，不等于读取隐藏真实价值。
+`items.detail.water_appearance` 是当前暴露的单件水瓶、水桶或水罐的只读视觉观察：`sprite` 与 `tint_rgb` 来自原版正在绘制的液体图层，
+`declared_label` 来自普通提示的标签行（看不到为 `null`）。`color_family` 是原版图层的 `blue/dark/red` 分类，
+`assessment` 分别可能是 `no_obvious_discoloration`、`ambiguous_dark_tint`（近蓝边界，不能拒收）、`discolored`、
+`suspected_overlabel`（明显变色且标基础水或更高）。无图层、空瓶等报告 `available=false`；`is_measurement=false`、
+`strip_used=false`。不公布隐藏水质、不认证可饮用，也不是原版对质按钮。
+`items.detail.water_memory` 的 `available` 表示本观察会话中的样本与同一液体批次仍可对上；`current_measurement` 永远为 `false`。
+记录仅来自实际原版试纸或 AquaScan 面板。库存移位或改签本身不改水，液体真实写入会使旧样本失效。例外是桥接观察到一次
+原版向空普通瓶纯分出且体积守恒，只允许源瓶余水保留证据，并提供累计舍入误差。记录不授予接收瓶；读档后只能查看另存的原版鉴定历史。
+液体写入用固定 REV13 观察补丁捕捉变更，不对外返回任何内部液体分量。
+兼容资源 `items/containers` 保留当前暴露操作投影；持续感知使用 `stored_items/stored_containers` 和 `storage.layout`，沿原版自有存储结构读取全部实际库存，包括关闭或遮挡的箱子、机器容器和未选中页。`action_exposed` 表示是否进入当前操作投影；关闭容器的读取身份不代表可以直接搬运。
 
 `storage.layout` 坐标原点为左上，x向右、y向下；物品先局部X镜像，再原版0..3旋转，最后平移。`occupied_cells` 通过原版 `ForwardTransform` 计算，透明格不占用；`cells` 为 empty/occupied/blocked，只有实际读取不完整才可 unknown，窗口关闭/遮挡本身不导致 unknown。`xy_text` 与结构化数据同源，以空格分列；`.`空、`#`禁用、legend符号对应独立实例。单槽以独立 container_id 表达，owner_item_ids 指向所属箱子/机器。没有箱中套箱操作；材料夹、机器区和其他专用容器遵循各自原版准入。`storage.accepts` 读取原版判断结果，不导出物品内部全标签，也不为不匹配物品修改规则。
 
@@ -88,7 +98,9 @@ performance.inspect无参数，返回有界帧间隔、主线程阶段耗时及�
 
 展示柜的原版用途为按陈列类型吸引自然顾客，顾客在柜台报价与成交，没有独立货架售价或自动扣货售卖。当天营业开始后补入的商品按原版提示次日才参与吸客；接口调用者需处理这条明确提示后继续。
 
-`shop.ledger` 记录本会话经接口核验的成交，以及官方 OnGoingSleep Early/Late 包围的正常睡眠周期现金差额 `nightly_cycle_delta`。OnHandlingNightlyServices Early/Late 的差额为其中的服务子区间 `nightly_services_delta`，不能重复相加；电费在服务 Early 前已扣除，因此不能只用服务子区间核算。`nightly_other_delta` 表示周期总额减服务子区间，具体费用分类以当前原版夜间报告为准。期望现金为期初现金＋接口售出收入＋市场委托收入－接口采购成本－人脉现金支出＋正常睡眠周期变化＋已核验售卖机取款＋鉴定费收入－白天转换器费用－按揭费用＋乔治奥借还净变化－晋升费用－盘查罚款；机内未取余额单列为`vending_uncollected`，不计入钱包。周期外手动成交、开发加钱或其他无法归因变化进入 unexplained_cash_delta，非零或周期尚未结束时不得声称现金对平。每笔成交保留当时顾客界面的吸引来源原文。0.12.0账本随原版每局ModData保存，须真正保存/冷载确认；0.16.0按确切原版结算新增白天转换器/按揭/剧情借还/晋升分类，完整公式见特殊业务API；未归因变化继续进入差额，旧286费用6和本轮旧候选漏记借出1821均不回填。
+0.17.8 候选新增 `business.inspect.business_permit.held`（原版营业许可权益，独立于枪械许可）与 `business.inspect.ending`（原版结局页当前可见性、原版 ID 和可见文本，不恢复历史）。现金直接买断在精确核验扣款与产权后记 `transactions.mode=property_purchase`，汇总为 `shop.ledger.property_purchase_cost`；不回填既有记录。见[现金买断专项验收](validation/CASH-BUYOUT-VALIDATION-20261123.zh-CN.md)。
+
+`shop.ledger` 记录本会话经接口核验的成交，以及官方 OnGoingSleep Early/Late 包围的正常睡眠周期现金差额 `nightly_cycle_delta`。OnHandlingNightlyServices Early/Late 的差额为其中的服务子区间 `nightly_services_delta`，不能重复相加；电费在服务 Early 前已扣除，因此不能只用服务子区间核算。`nightly_other_delta` 表示周期总额减服务子区间，具体费用分类以当前原版夜间报告为准。期望现金为期初现金＋接口售出收入＋市场委托收入－接口采购成本－人脉现金支出＋正常睡眠周期变化＋已核验售卖机取款＋鉴定费收入－白天转换器费用－普通周租－现金房款－按揭费用＋乔治奥借还净变化－晋升费用－盘查罚款；机内未取余额单列为`vending_uncollected`，不计入钱包。周期外手动成交、开发加钱或其他无法归因变化进入 unexplained_cash_delta，非零或周期尚未结束时不得声称现金对平。每笔成交保留当时顾客界面的吸引来源原文。0.12.0账本随原版每局ModData保存，须真正保存/冷载确认；0.16.0按确切原版结算新增白天转换器/按揭/剧情借还/晋升分类，完整公式见特殊业务API；未归因变化继续进入差额，旧286费用6和本轮旧候选漏记借出1821均不回填。
 
 打开机器使用当前 actions 中的 item_open；可见且可达的机器控件提供 machine_button、machine_tab_N。按钮通过 MachineryButton.Hover/Press/Select，页签通过 MachineryTabs.Select；不发送鼠标或键盘输入。不开放需要长按的机器按钮。机器槽位保留原版role，如input/output/chip、充能器batteries、冰箱chill/freeze；module兼容为modules，净水器container兼容为water_container，并同时返回native_role。夜间机器按正常开店、关店、bedroll、结算按钮推进；净水器装水与供电后夜间自动生产，无单独启动按钮。机器提示中的产量、质量和耗能是玩家可见文字，未另造统一生产字段。
 
